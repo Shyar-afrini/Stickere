@@ -53,6 +53,7 @@
     },
     "plugins": [
       "expo-router",
+      "@authentik/auth/plugin",
       [
         "expo-splash-screen",
         {

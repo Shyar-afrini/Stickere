@@ -1,13 +1,11 @@
 import { Ellipsis, Pencil, Share, Smile, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { StyleSheet } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
-import { LoadingScreen } from "@/components/loading-screen";
+import { setLoadingOverlay } from "@/components/loading-overlay";
 import { LockScreen } from "@/components/lock-screen";
 import { StickerMasonry } from "@/components/sticker-masonry";
 import {
-  Box,
   EmptyState,
   HeaderButton,
   Menu,
@@ -54,6 +52,7 @@ export default function PackDetail() {
   const share = async (app: StickerApp) => {
     if (!pack || sharing) return;
     setSharing(true);
+    setLoadingOverlay(true);
     // If the system restarts the app while the other app is in front, it comes back to this pack.
     setResumeRoute(`/(pages)/(packs)/${packId}`);
     try {
@@ -71,6 +70,7 @@ export default function PackDetail() {
       showToast("Couldn’t Share Pack", message);
     } finally {
       setResumeRoute(null);
+      setLoadingOverlay(false);
       setSharing(false);
     }
   };
@@ -122,12 +122,6 @@ export default function PackDetail() {
 
   return (
     <Screen>
-      {/* Covers the page while the pack is being prepared and handed to the other app. */}
-      {sharing && (
-        <Box style={[StyleSheet.absoluteFill, { zIndex: 10 }]}>
-          <LoadingScreen />
-        </Box>
-      )}
       <Stack.Screen
         options={{
           title: pack?.name ?? "",

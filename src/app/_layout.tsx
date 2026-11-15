@@ -6,10 +6,12 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 
 import { LoadingScreen } from "@/components/loading-screen";
+import { LoadingOverlayHost } from "@/components/loading-overlay";
 import { LockModal } from "@/components/lock-screen";
 import { ToastHost, Screen, Text } from "@/components/ui";
 import { unlockApp, useLockState } from "@/lib/lock-state";
 import "@/lib/geofence";
+import { AuthProvider } from "@/lib/auth/provider";
 import { db } from "@/db";
 import migrations from "../../drizzle/migrations";
 
@@ -63,7 +65,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AuthProvider>
       {/* Dark icons on light screens and light icons on dark ones, on both platforms. */}
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
@@ -77,8 +79,9 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+      <LoadingOverlayHost />
       <AppLockGate />
       <ToastHost />
-    </>
+    </AuthProvider>
   );
 }

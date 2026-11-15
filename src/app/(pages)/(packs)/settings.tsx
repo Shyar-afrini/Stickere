@@ -21,6 +21,8 @@ import {
   biometricsAvailable,
   hasPin,
 } from "@/lib/security";
+import { ACCOUNTS_ENABLED } from "@/lib/auth/config";
+import { AccountSection } from "@/components/account-section";
 import { getAppLock, getFaceId, setAppLock, setFaceId } from "@/lib/settings";
 
 export default function Settings() {
@@ -93,6 +95,8 @@ export default function Settings() {
           paddingBottom: tabInset,
         }}
       >
+        {ACCOUNTS_ENABLED && <AccountSection />}
+
         <ListSection
           title="App Lock"
           footer="Locks Stickerê each time you open it or come back to it."
