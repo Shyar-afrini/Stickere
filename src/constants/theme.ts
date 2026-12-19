@@ -43,6 +43,27 @@ export const Colors = {
     systemPink: "#FF2D55",
     systemBrown: "#A2845E",
     onTint: "#FFFFFF",
+    /** Light catching the top of the iOS glass pill. */
+    glassSheen: "rgba(255, 255, 255, 0.45)",
+    // Material 3 colour roles for Android, from the same blue seed as systemBlue.
+    mdPrimary: "#0061A4",
+    mdOnPrimary: "#FFFFFF",
+    mdPrimaryContainer: "#D1E4FF",
+    mdOnPrimaryContainer: "#001D36",
+    mdSecondaryContainer: "#D7E3F7",
+    mdOnSecondaryContainer: "#101C2B",
+    mdSurfaceContainer: "#ECEEF4",
+    mdSurfaceContainerHigh: "#E6E8EE",
+    mdSurfaceContainerHighest: "#E0E2E8",
+    mdOnSurface: "#191C20",
+    mdOnSurfaceVariant: "#43474E",
+    mdOutlineVariant: "#C3C7CF",
+    /** Pressed state layer: on-surface at 10%. */
+    mdRipple: "rgba(25, 28, 32, 0.1)",
+    /** Disabled container: on-surface at 12%. */
+    mdDisabledContainer: "rgba(25, 28, 32, 0.12)",
+    /** Pressed state layer over a primary fill: on-primary at 10%. */
+    mdRippleOnPrimary: "rgba(255, 255, 255, 0.1)",
   },
   dark: {
     label: "#FFFFFF",
@@ -80,6 +101,22 @@ export const Colors = {
     systemPink: "#FF375F",
     systemBrown: "#AC8E68",
     onTint: "#FFFFFF",
+    glassSheen: "rgba(255, 255, 255, 0.14)",
+    mdPrimary: "#9ECAFF",
+    mdOnPrimary: "#003258",
+    mdPrimaryContainer: "#00497D",
+    mdOnPrimaryContainer: "#D1E4FF",
+    mdSecondaryContainer: "#3B4858",
+    mdOnSecondaryContainer: "#D7E3F7",
+    mdSurfaceContainer: "#1D2024",
+    mdSurfaceContainerHigh: "#272A2F",
+    mdSurfaceContainerHighest: "#32353A",
+    mdOnSurface: "#E1E2E8",
+    mdOnSurfaceVariant: "#C3C7CF",
+    mdOutlineVariant: "#43474E",
+    mdRipple: "rgba(225, 226, 232, 0.1)",
+    mdDisabledContainer: "rgba(225, 226, 232, 0.12)",
+    mdRippleOnPrimary: "rgba(0, 50, 88, 0.1)",
   },
 } as const;
 
@@ -102,6 +139,8 @@ export type SpaceKey = keyof typeof Spacing;
 export const Radius = {
   sm: 8,
   md: 12,
+  /** Material 3 "large" shape: FABs and cards on Android. */
+  mdLarge: 16,
   lg: 20,
   xl: 24,
   full: 999,
@@ -179,6 +218,25 @@ export const Typography = {
     lineHeight: 13,
     letterSpacing: 0.07,
     fontWeight: "400",
+  },
+  // Material 3 type roles, for Android surfaces drawn the Material way (Roboto, positive tracking).
+  mdTitleMedium: {
+    fontSize: 16,
+    lineHeight: 24,
+    letterSpacing: 0.15,
+    fontWeight: "500",
+  },
+  mdLabelLarge: {
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 0.1,
+    fontWeight: "500",
+  },
+  mdLabelMedium: {
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.5,
+    fontWeight: "500",
   },
 } as const;
 

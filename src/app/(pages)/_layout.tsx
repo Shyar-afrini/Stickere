@@ -43,8 +43,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Blur, Box, Icon, Pressable, Spinner, Text } from "@/components/ui";
+import { skin } from "@/components/tab-bar-skin";
+import { Box, Icon, Pressable, Spinner, Text } from "@/components/ui";
 import { Duration, Springs, Stagger, Timings } from "@/constants/motion";
+import { Radius, Shadows } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
   TAB_BAR_GAP,
@@ -92,6 +94,7 @@ function TabButton({
   ...props
 }: TabTriggerSlotProps & { icon: LucideIcon; label: string; index: number }) {
   const { select, buttonWidth } = useContext(TabBarContext);
+  const theme = useTheme();
 
   useEffect(() => {
     if (isFocused) {
@@ -102,29 +105,34 @@ function TabButton({
   return (
     <Pressable
       {...props}
+      {...skin.press(theme)}
       onPress={(event) => {
         if (!isFocused) Haptic.selection();
         props.onPress?.(event);
       }}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
-      style={[styles.button, { width: buttonWidth }]}
+      style={[
+        styles.button,
+        { width: buttonWidth },
+        skin.clipPress && styles.pressPill,
+      ]}
       accessibilityLabel={label}
     >
       <Icon
         icon={icon}
         size={24}
-        color={isFocused ? "systemBlue" : "systemGray"}
-        strokeWidth={isFocused ? 2.5 : 2}
+        color={isFocused ? skin.tab.active : skin.tab.inactive}
+        strokeWidth={isFocused ? skin.tab.activeStroke : 2}
       />
       {/* Only the active tab names itself; one line that shrinks to fit its slot. */}
       {isFocused && (
         <Text
-          variant="caption2"
+          variant={skin.tab.label}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
-          color="systemBlue"
+          color={skin.tab.active}
         >
           {label}
         </Text>
@@ -179,9 +187,9 @@ function PillLabel({
             .easing(Easing.out(Easing.cubic))}
         >
           <Text
-            variant="headline"
-            weight="semibold"
-            color={primary ? "onTint" : "label"}
+            variant={skin.button.variant}
+            weight={skin.button.weight}
+            color={primary ? skin.button.primaryLabel : skin.button.label}
           >
             {char === " " ? "\u00A0" : char}
           </Text>
@@ -358,7 +366,9 @@ function TabBar({ children, style, ...props }: ViewProps) {
     ),
   }));
   const tintStyle = useAnimatedStyle(() => ({
-    opacity: primary.get() * (0.7 + 0.25 * ready.get()),
+    opacity:
+      primary.get() *
+      (skin.button.dim + (skin.button.ready - skin.button.dim) * ready.get()),
   }));
   const shadeStyle = useAnimatedStyle(() => ({ opacity: primary.get() }));
   const labelStyle = useAnimatedStyle(() => ({
@@ -520,6 +530,11 @@ function TabBar({ children, style, ...props }: ViewProps) {
       (1 - interpolate(takeover.get(), [0, 0.45], [0, 1], Extrapolation.CLAMP)),
   }));
 
+  // The pill's shadow (Android elevation) grows with the card, so it always lies under what has slid up.
+  const elevationStyle = useAnimatedStyle(() => ({
+    height: TAB_BAR_HEIGHT + progress.value * MENU_HEIGHT,
+  }));
+
   // Turns upside down while the menu is open.
   const chevronStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${progress.value * 180}deg` }],
@@ -610,19 +625,38 @@ function TabBar({ children, style, ...props }: ViewProps) {
           pointerEvents="box-none"
           style={[styles.shadow, { height: PANEL_HEIGHT }, pillSize]}
         >
-          {/* Clips the card at the bar's bottom edge; only what has slid up above it shows. */}
-          <Box pointerEvents="box-none" style={styles.clip}>
+          {skin.elevation && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.elevation,
+                { backgroundColor: theme[skin.elevation] },
+                elevationStyle,
+              ]}
+            />
+          )}
+          {/* Clips the card at the bar's bottom edge; only what has slid up above it shows. On Android it is
+              raised as high as the shadow view, which would otherwise draw over it (elevation sets the order). */}
+          <Box
+            pointerEvents="box-none"
+            style={[
+              styles.clip,
+              skin.elevation && { elevation: Shadows.floating.elevation },
+            ]}
+          >
             <Animated.View
               pointerEvents="none"
               style={[styles.card, cardStyle]}
             >
-              <Blur style={styles.bar} />
+              <skin.Surface style={styles.bar} />
             </Animated.View>
             {/* The card's own bottom edge is clipped away, so the bar's rounded bottom border is drawn here. */}
-            <Box
-              pointerEvents="none"
-              style={[styles.bottomEdge, { borderColor: theme.separator }]}
-            />
+            {skin.hairline && (
+              <Box
+                pointerEvents="none"
+                style={[styles.bottomEdge, { borderColor: theme.separator }]}
+              />
+            )}
             <Animated.View
               pointerEvents={open || sheetOpen ? "none" : "auto"}
               style={[styles.tabs, tabsStyle]}
@@ -634,8 +668,13 @@ function TabBar({ children, style, ...props }: ViewProps) {
                   styles.bubble,
                   { width: buttonWidth },
                   {
-                    backgroundColor: theme.systemFill,
-                    borderColor: theme.separator,
+                    backgroundColor: theme[skin.indicator.fill],
+                    borderColor: skin.indicator.border
+                      ? theme[skin.indicator.border]
+                      : undefined,
+                    borderWidth: skin.indicator.border
+                      ? StyleSheet.hairlineWidth
+                      : 0,
                   },
                   bubbleStyle,
                 ]}
@@ -663,8 +702,9 @@ function TabBar({ children, style, ...props }: ViewProps) {
               {actions.map((action) => (
                 <Pressable
                   key={action.label}
+                  {...skin.press(theme)}
                   accessibilityLabel={`New ${action.label}`}
-                  style={styles.tile}
+                  style={[styles.tile, skin.clipPress && styles.pressTile]}
                   onPress={() => {
                     toggle(false, false);
                     action.onPress();
@@ -673,12 +713,12 @@ function TabBar({ children, style, ...props }: ViewProps) {
                   <Box
                     style={[
                       styles.tileIcon,
-                      { backgroundColor: theme.systemFill },
+                      { backgroundColor: theme[skin.tile.fill] },
                     ]}
                   >
-                    <Icon icon={action.icon} size={24} />
+                    <Icon icon={action.icon} size={24} color={skin.tile.icon} />
                   </Box>
-                  <Text variant="caption2" color="secondaryLabel">
+                  <Text variant={skin.tile.variant} color={skin.tile.label}>
                     {action.label}
                   </Text>
                 </Pressable>
@@ -689,7 +729,7 @@ function TabBar({ children, style, ...props }: ViewProps) {
               pointerEvents="none"
               style={[
                 styles.menuDivider,
-                { backgroundColor: theme.separator },
+                { backgroundColor: theme[skin.divider] },
                 dividerStyle,
               ]}
             />
@@ -712,7 +752,7 @@ function TabBar({ children, style, ...props }: ViewProps) {
                 styles.divider,
                 {
                   right: BAR_PADDING + buttonWidth,
-                  backgroundColor: theme.separator,
+                  backgroundColor: theme[skin.divider],
                 },
                 fadeStyle,
               ]}
@@ -720,8 +760,13 @@ function TabBar({ children, style, ...props }: ViewProps) {
             {/* Fourth slot of the bar. It is not a tab: it opens and closes the menu, and stays put while
                 the tabs fade out. */}
             <Pressable
+              {...skin.press(theme)}
               accessibilityLabel={open ? "Close menu" : "Open menu"}
-              style={[styles.menuButton, { width: buttonWidth }]}
+              style={[
+                styles.menuButton,
+                { width: buttonWidth },
+                skin.clipPress && styles.pressPill,
+              ]}
               onPress={() => {
                 Haptic.tap();
                 toggle(!open);
@@ -731,7 +776,7 @@ function TabBar({ children, style, ...props }: ViewProps) {
                 <Icon
                   icon={ChevronsUpDown}
                   size={24}
-                  color={open ? "systemBlue" : "systemGray"}
+                  color={open ? skin.menuOpen : skin.tab.inactive}
                 />
               </Animated.View>
             </Pressable>
@@ -740,33 +785,51 @@ function TabBar({ children, style, ...props }: ViewProps) {
               pointerEvents={sheetOpen ? "auto" : "none"}
               style={[styles.buttonLayer, buttonStyle]}
             >
+              {/* Close's own fill, where the platform gives it one (Material's tonal button). */}
+              {skin.button.fill && (
+                <Box
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: theme[skin.button.fill] },
+                  ]}
+                />
+              )}
               {/* The blue: it comes up under the label as the button squeezes. */}
               <Animated.View
                 pointerEvents="none"
                 style={[
                   StyleSheet.absoluteFill,
-                  { backgroundColor: theme.systemBlue },
+                  { backgroundColor: theme[skin.button.tint] },
                   tintStyle,
                 ]}
               />
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  StyleSheet.absoluteFill,
-                  { backgroundColor: "rgba(0, 0, 0, 0.25)" },
-                  shadeStyle,
-                ]}
-              />
+              {skin.button.shade && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: "rgba(0, 0, 0, 0.25)" },
+                    shadeStyle,
+                  ]}
+                />
+              )}
               {/* The pill's own hairline edge, drawn over the colour so the button has the same outline. */}
-              <Box
-                pointerEvents="none"
-                style={[
-                  StyleSheet.absoluteFill,
-                  styles.buttonEdge,
-                  { borderColor: theme.separator },
-                ]}
-              />
+              {skin.hairline && (
+                <Box
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    styles.buttonEdge,
+                    { borderColor: theme.separator },
+                  ]}
+                />
+              )}
               <Pressable
+                {...skin.press(theme, {
+                  scale: true,
+                  onPrimary: !!sheetAction,
+                })}
                 accessibilityRole="button"
                 accessibilityLabel={sheetAction ? sheetAction.label : "Close"}
                 accessibilityState={{
@@ -774,7 +837,6 @@ function TabBar({ children, style, ...props }: ViewProps) {
                   busy: sheetAction?.loading,
                 }}
                 disabled={sheetAction?.disabled || sheetAction?.loading}
-                feedback="scale"
                 style={styles.addPress}
                 onPress={() => {
                   Haptic.tap();
@@ -797,13 +859,21 @@ function TabBar({ children, style, ...props }: ViewProps) {
           </Box>
         </Animated.View>
         {/* Separate action button, detached from the pill. */}
-        <Animated.View style={[styles.shadow, styles.addShadow, addSize]}>
-          <Blur style={[styles.add, { width: "100%" }]}>
+        <Animated.View
+          style={[
+            styles.shadow,
+            styles.addShadow,
+            { borderRadius: skin.fabRadius },
+            addSize,
+          ]}
+        >
+          <skin.Fab style={[styles.add, { width: "100%" }]}>
             <Animated.View
               pointerEvents={sheetOpen ? "none" : "auto"}
               style={[StyleSheet.absoluteFill, plusStyle]}
             >
               <Pressable
+                {...skin.press(theme)}
                 accessibilityLabel={create.label}
                 style={styles.addPress}
                 accessibilityState={{ busy: adding }}
@@ -812,11 +882,16 @@ function TabBar({ children, style, ...props }: ViewProps) {
                 {adding ? (
                   <Spinner />
                 ) : (
-                  <Icon icon={Plus} size={28} strokeWidth={2.5} />
+                  <Icon
+                    icon={Plus}
+                    size={28}
+                    strokeWidth={2.5}
+                    color={skin.fabIcon}
+                  />
                 )}
               </Pressable>
             </Animated.View>
-          </Blur>
+          </skin.Fab>
         </Animated.View>
       </Animated.View>
     </TabBarContext.Provider>
@@ -1011,6 +1086,17 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   addPress: { flex: 1, alignItems: "center", justifyContent: "center" },
+  // Keep a ripple inside the control's rounded shape.
+  pressPill: { borderRadius: TAB_BAR_HEIGHT / 2, overflow: "hidden" },
+  pressTile: { borderRadius: Radius.mdLarge, overflow: "hidden" },
+  elevation: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: TAB_BAR_HEIGHT / 2,
+    ...Shadows.floating,
+  },
   bar: { flex: 1, borderRadius: 34 },
   bubble: {
     position: "absolute",

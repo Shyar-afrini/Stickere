@@ -1,6 +1,5 @@
 import { useRouter } from "expo-router";
-import type { ComponentProps } from "react";
-import { SignInForm } from "@authentik/auth/expo-ui";
+import { useState } from "react";
 
 import {
   Box,
@@ -15,54 +14,40 @@ import {
 } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
 import { useHeaderInset } from "@/hooks/use-header-inset";
-import { authMessages } from "@/lib/auth/messages";
+import { getAuthClient } from "@/lib/auth/client";
+import { messageFor } from "@/lib/auth/messages";
 import { Haptic } from "@/lib/haptics";
-
-type Slots = NonNullable<ComponentProps<typeof SignInForm>["slots"]>;
-
-// The package draws nothing itself: these slots map its form onto Stickerê's own components.
-const slots: Slots = {
-  Root: ({ children }) => <VStack gap="lg">{children}</VStack>,
-  Field: ({ label, error, inputProps }) => (
-    <Box gap="xs">
-      <ListSection>
-        <TextField
-          placeholder={label}
-          accessibilityLabel={label}
-          {...inputProps}
-        />
-      </ListSection>
-      {error ? (
-        <Text
-          variant="footnote"
-          color="systemRed"
-          style={{ marginHorizontal: 32 }}
-        >
-          {error}
-        </Text>
-      ) : null}
-    </Box>
-  ),
-  Button: ({ label, onPress, disabled, loading }) => (
-    <Box px="lg">
-      <Button
-        title={label}
-        onPress={onPress}
-        disabled={disabled}
-        loading={loading}
-      />
-    </Box>
-  ),
-  ErrorText: ({ children }) => (
-    <Text variant="footnote" color="systemRed" style={{ marginHorizontal: 32 }}>
-      {children}
-    </Text>
-  ),
-};
 
 export default function SignIn() {
   const router = useRouter();
   const headerInset = useHeaderInset();
+  const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const signUp = mode === "signUp";
+  const disabled =
+    busy || !email.trim() || !password || (signUp && !name.trim());
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const auth = getAuthClient();
+    const out = signUp
+      ? await auth.signUp.email({ name: name.trim(), email: email.trim(), password })
+      : await auth.signIn.email({ email: email.trim(), password });
+    setBusy(false);
+    if (out.error) {
+      Haptic.error();
+      setError(messageFor(out.error));
+      return;
+    }
+    Haptic.success();
+    router.back();
+  };
 
   return (
     <Screen>
@@ -73,16 +58,69 @@ export default function SignIn() {
           contentContainerStyle={{ paddingTop: headerInset + Spacing.lg }}
         >
           <Text variant="title2" style={{ marginHorizontal: 32 }}>
-            Sign in to Stickerê
+            {signUp ? "Create your account" : "Sign in to Stickerê"}
           </Text>
-          <SignInForm
-            slots={slots}
-            messages={authMessages}
-            onSignedIn={() => {
-              Haptic.success();
-              router.back();
-            }}
-          />
+          <VStack gap="lg">
+            <ListSection>
+              {signUp ? (
+                <TextField
+                  placeholder="Name"
+                  accessibilityLabel="Name"
+                  autoComplete="name"
+                  textContentType="name"
+                  value={name}
+                  onChangeText={setName}
+                />
+              ) : null}
+              <TextField
+                placeholder="Email"
+                accessibilityLabel="Email"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                textContentType="emailAddress"
+                value={email}
+                onChangeText={setEmail}
+              />
+              <TextField
+                placeholder="Password"
+                accessibilityLabel="Password"
+                secureTextEntry
+                autoComplete={signUp ? "new-password" : "current-password"}
+                textContentType={signUp ? "newPassword" : "password"}
+                value={password}
+                onChangeText={setPassword}
+              />
+            </ListSection>
+            {error ? (
+              <Text
+                variant="footnote"
+                color="systemRed"
+                style={{ marginHorizontal: 32 }}
+              >
+                {error}
+              </Text>
+            ) : null}
+            <Box px="lg" gap="sm">
+              <Button
+                title={signUp ? "Create Account" : "Sign In"}
+                onPress={submit}
+                disabled={disabled}
+                loading={busy}
+              />
+              <Button
+                title={
+                  signUp ? "I already have an account" : "Create an account"
+                }
+                variant="plain"
+                disabled={busy}
+                onPress={() => {
+                  setError(null);
+                  setMode(signUp ? "signIn" : "signUp");
+                }}
+              />
+            </Box>
+          </VStack>
           <Text
             variant="footnote"
             color="secondaryLabel"
