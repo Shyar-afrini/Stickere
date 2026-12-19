@@ -29,7 +29,7 @@ export type BackupManifest = {
   stickers: Row<Sticker>[];
   tags: Tag[];
   stickerTags: { stickerId: number; tagId: number }[];
-  /** Image files stored after the manifest, as paths relative to the documents folder. */
+  /** Image and sound files stored after the manifest, as paths relative to the documents folder. */
   files: { path: string; size: number }[];
 };
 

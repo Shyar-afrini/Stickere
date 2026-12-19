@@ -7,6 +7,7 @@ import {
   Trash2,
 } from "lucide-react-native";
 import { useState } from "react";
+import { Alert } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { setLoadingOverlay } from "@/components/loading-overlay";
@@ -25,7 +26,14 @@ import { useReorder } from "@/hooks/use-reorder";
 import { usePack } from "@/hooks/use-packs";
 import { relockPack, unlockPack, useLockState } from "@/lib/lock-state";
 import { startNewSticker } from "@/lib/add-sticker";
-import { ShareError, sharePack, type StickerApp } from "@/lib/sticker-share";
+import { SOUND_PROBLEM_TEXT } from "@/lib/sound/format";
+import {
+  ShareError,
+  sharePack,
+  soundIssues,
+  whatsAppDropsSounds,
+  type StickerApp,
+} from "@/lib/sticker-share";
 import { Haptic } from "@/lib/haptics";
 import { reportError, track } from "@/lib/observe";
 import { setResumeRoute } from "@/lib/settings";
@@ -75,15 +83,51 @@ export default function PackDetail() {
     return <LockScreen title={pack.name} onUnlock={() => unlockPack(packId)} />;
   }
 
-  const share = async (app: StickerApp) => {
+  // One sound that breaks WhatsApp's rules makes it reject the whole pack: name the stickers, offer the rest.
+  const confirmSounds = (app: StickerApp) => {
+    if (app !== "whatsapp") return share(app, stickers);
+    const issues = soundIssues(stickers);
+    if (issues.length === 0) return share(app, stickers);
+    Haptic.warning();
+    const failed = new Set(issues.map(({ sticker }) => sticker.id));
+    const rest = stickers.filter((sticker) => !failed.has(sticker.id));
+    const list = issues
+      .map(
+        ({ sticker, problem }) =>
+          `• ${sticker.name || "Untitled"}: ${SOUND_PROBLEM_TEXT[problem]}`,
+      )
+      .join("\n");
+    Alert.alert(
+      issues.length === 1
+        ? "1 Sticker Can’t Go to WhatsApp"
+        : `${issues.length} Stickers Can’t Go to WhatsApp`,
+      `${list}\n\nWhatsApp rejects a pack if any sound breaks its rules. Export the other ${rest.length} sticker${rest.length === 1 ? "" : "s"} instead?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Export the Rest", onPress: () => void share(app, rest) },
+      ],
+    );
+  };
+
+  const share = async (app: StickerApp, selected: typeof stickers) => {
     if (sharing) return;
     setSharing(true);
     setLoadingOverlay(true);
     // If the system restarts the app while the other app is in front, it comes back to this pack.
     setResumeRoute(`/(pages)/(packs)/${packId}`);
     try {
-      await sharePack(app, pack, stickers);
-      track("pack_exported", { app, stickers: stickers.length });
+      await sharePack(app, pack, selected);
+      track("pack_exported", { app, stickers: selected.length });
+      if (
+        app === "whatsapp" &&
+        selected.some((sticker) => sticker.soundPath) &&
+        (await whatsAppDropsSounds())
+      ) {
+        showToast(
+          "Sounds Need a Newer WhatsApp",
+          "Update WhatsApp to hear this pack’s sounds. The stickers were added without them.",
+        );
+      }
     } catch (error) {
       track("pack_export_failed", { app });
       // Rule failures (too few stickers, no WhatsApp) are expected; anything else is worth seeing.
@@ -126,12 +170,12 @@ export default function PackDetail() {
               {
                 key: "whatsapp",
                 label: "WhatsApp",
-                onPress: () => share("whatsapp"),
+                onPress: () => confirmSounds("whatsapp"),
               },
               {
                 key: "telegram",
                 label: "Telegram",
-                onPress: () => share("telegram"),
+                onPress: () => confirmSounds("telegram"),
               },
             ],
           },

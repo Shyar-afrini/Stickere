@@ -78,7 +78,14 @@
         {
           "photosPermission": "Stickerê needs access to your photos so you can turn them into stickers.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Stickerê uses the microphone so you can record a sound for a sticker."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Stickerê uses the microphone so you can record a sound for a sticker.",
+          "enableBackgroundPlayback": false
         }
       ],
       [

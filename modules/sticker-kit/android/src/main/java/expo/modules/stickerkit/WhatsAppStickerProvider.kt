@@ -55,7 +55,12 @@ class WhatsAppStickerProvider : ContentProvider() {
     METADATA -> "vnd.android.cursor.dir/vnd.$authority.metadata"
     METADATA_SINGLE -> "vnd.android.cursor.item/vnd.$authority.metadata"
     STICKERS -> "vnd.android.cursor.dir/vnd.$authority.stickers"
-    ASSET -> if (uri.lastPathSegment == TRAY_FILE) "image/png" else "image/webp"
+    ASSET -> when {
+      uri.lastPathSegment == TRAY_FILE -> "image/png"
+      uri.lastPathSegment.orEmpty().endsWith(".opus") -> "audio/ogg"
+      uri.lastPathSegment.orEmpty().endsWith(".m4a") -> "audio/mp4"
+      else -> "image/webp"
+    }
     else -> throw IllegalArgumentException("Unknown URI: $uri")
   }
 
@@ -82,9 +87,11 @@ class WhatsAppStickerProvider : ContentProvider() {
   }
 
   private fun stickers(uri: Uri): Cursor {
-    val cursor = MatrixCursor(arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"))
+    val cursor = MatrixCursor(
+      arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name")
+    )
     readPacks().filter { it.identifier == uri.lastPathSegment }.forEach { pack ->
-      pack.stickers.forEach { cursor.addRow(arrayOf(it.first, it.second.joinToString(","), "")) }
+      pack.stickers.forEach { cursor.addRow(arrayOf(it.file, it.emojis.joinToString(","), "", it.sound)) }
     }
     cursor.setNotificationUri(context!!.contentResolver, uri)
     return cursor
@@ -97,8 +104,11 @@ class WhatsAppStickerProvider : ContentProvider() {
     val androidPlayStoreLink: String,
     val iosAppStoreLink: String,
     val version: String,
-    val stickers: List<Pair<String, List<String>>>,
+    val stickers: List<PackSticker>,
   )
+
+  /** A sticker in a written pack; [sound] is the sound file's name, or "" for none. */
+  private class PackSticker(val file: String, val emojis: List<String>, val sound: String)
 
   private fun readPacks(): List<PackManifest> {
     val root = packsDir(context!!)
@@ -118,7 +128,12 @@ class WhatsAppStickerProvider : ContentProvider() {
         stickers = (0 until stickers.length()).map { index ->
           val item = stickers.getJSONObject(index)
           val emojis = item.getJSONArray("emojis")
-          item.getString("file") to (0 until emojis.length()).map { emojis.getString(it) }
+          PackSticker(
+            file = item.getString("file"),
+            emojis = (0 until emojis.length()).map { emojis.getString(it) },
+            // Packs written by older builds have no sounds.
+            sound = item.optString("sound"),
+          )
         },
       )
     }

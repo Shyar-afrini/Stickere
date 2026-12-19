@@ -1,9 +1,11 @@
+import { AudioLines } from "lucide-react-native";
 import { useMemo } from "react";
 
 import { useHeaderInset } from "@/hooks/use-header-inset";
 import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
 import {
   Box,
+  Icon,
   Image,
   Pressable,
   ReorderCell,
@@ -11,6 +13,7 @@ import {
 } from "@/components/ui";
 import type { useReorder } from "@/hooks/use-reorder";
 import type { Sticker } from "@/db/schema";
+import { Spacing } from "@/constants/theme";
 import { getStickerUri } from "@/lib/sticker-storage";
 
 type Props = {
@@ -61,7 +64,11 @@ export function StickerMasonry({ reorder, onStickerPress }: Props) {
               >
                 {(handlers) => (
                   <Pressable
-                    accessibilityLabel={sticker.name}
+                    accessibilityLabel={
+                      sticker.soundPath
+                        ? `${sticker.name}, has a sound`
+                        : sticker.name
+                    }
                     onPress={() => onStickerPress?.(sticker)}
                     {...handlers}
                   >
@@ -70,6 +77,26 @@ export function StickerMasonry({ reorder, onStickerPress }: Props) {
                         source={{ uri: getStickerUri(sticker.path) }}
                         style={{ aspectRatio: sticker.width / sticker.height }}
                       />
+                      {sticker.soundPath && (
+                        // Waveform badge: this sticker plays a sound in WhatsApp.
+                        <Box
+                          center
+                          bg="secondarySystemGroupedBackground"
+                          radius="full"
+                          p="xs"
+                          style={{
+                            position: "absolute",
+                            right: Spacing.xs,
+                            bottom: Spacing.xs,
+                          }}
+                        >
+                          <Icon
+                            icon={AudioLines}
+                            size={14}
+                            color="systemBlue"
+                          />
+                        </Box>
+                      )}
                     </Box>
                   </Pressable>
                 )}

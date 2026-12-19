@@ -19,6 +19,8 @@ import java.io.File
 class StickerRecord : Record {
   @Field var uri: String = ""
   @Field var emojis: List<String> = emptyList()
+  // Optional sound WhatsApp plays when the sticker is tapped (.opus or .m4a). Empty for a silent sticker.
+  @Field var soundUri: String = ""
 }
 
 class WhatsAppPackRecord : Record {
@@ -40,6 +42,9 @@ class TelegramPackRecord : Record {
   @Field var stickers: List<StickerRecord> = emptyList()
 }
 
+class StickerSoundException(uri: String) :
+  CodedException("ERR_STICKER_SOUND", "The sound at $uri isn't an .opus or .m4a file.", null)
+
 class AppNotInstalledException(app: String) :
   CodedException("ERR_APP_NOT_INSTALLED", "$app is not installed on this device.", null)
 
@@ -55,6 +60,13 @@ class StickerKitModule : Module() {
 
     AsyncFunction("isInstalled") { app: String ->
       installedPackage(if (app == "whatsapp") WHATSAPP_PACKAGES else TELEGRAM_PACKAGES) != null
+    }
+
+    // Installed version of WhatsApp (or Telegram), e.g. "2.26.48.10", or null when it isn't installed.
+    AsyncFunction("installedVersion") { app: String ->
+      val name = installedPackage(if (app == "whatsapp") WHATSAPP_PACKAGES else TELEGRAM_PACKAGES)
+        ?: return@AsyncFunction null
+      context.packageManager.getPackageInfo(name, 0).versionName
     }
 
     AsyncFunction("makeSticker") { uri: String, options: MakeStickerOptions, promise: Promise ->
@@ -74,7 +86,17 @@ class StickerKitModule : Module() {
       pack.stickers.forEachIndexed { index, sticker ->
         val fileName = "sticker_$index.webp"
         writeWebp(renderSquare(uriToPath(sticker.uri), STICKER_SIDE), File(dir, fileName), MAX_STICKER_BYTES)
-        manifestStickers.put(JSONObject().put("file", fileName).put("emojis", JSONArray(sticker.emojis)))
+        val item = JSONObject().put("file", fileName).put("emojis", JSONArray(sticker.emojis))
+        if (sticker.soundUri.isNotEmpty()) {
+          val source = File(uriToPath(sticker.soundUri))
+          val extension = source.extension.lowercase()
+          if (extension != "opus" && extension != "m4a") throw StickerSoundException(sticker.soundUri)
+          // Served next to the sticker through the same asset path, as WhatsApp expects.
+          val soundName = "sticker_${index}_sound.$extension"
+          source.copyTo(File(dir, soundName), overwrite = true)
+          item.put("sound", soundName)
+        }
+        manifestStickers.put(item)
       }
 
       // WhatsApp caches by version; bump it so a changed pack with the same id is re-read.
