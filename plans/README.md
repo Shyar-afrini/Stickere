@@ -39,5 +39,19 @@ Rules every plan inherits (from `CLAUDE.md` and `docs/ui-approach.md`):
 
 Finished plans live in [done/](done/).
 
+## Phase 1 progress (2026-12-19)
+
+Done in the app, not yet checked on devices:
+- app-lock/01 #1–#4: `PackGate` locks every screen above a locked pack; a privacy cover hides private content
+  from the app switcher; trips to the photo picker, share sheets, WhatsApp, Telegram and the biometric prompt
+  (`withSystemUI`) keep the app unlocked for up to 2 minutes; unlocked ids are dropped when a lock is removed or a
+  pack is deleted.
+- app-lock/02 #1, #3, #5, #8: PIN attempts persist in SecureStore with growing lockouts (30 s to 1 h);
+  constant-time compare; a failed biometric says so; `hasPin` is cached. #2, #4, #7 still need a product decision.
+- packs/01: "Pack Not Found" state, writes refuse a missing pack, delete confirm names the sticker count.
+- storage-and-data/01 #1: foreign keys enforced after migrations; restore drops links to missing rows.
+- Server: `docs/server.md` (Railway deploy, tested against local Postgres). Store links on WhatsApp packs.
+  Analytics and error reporting through Expo Observe (`src/lib/observe.ts`).
+
 Suggested order: dependencies-and-config/01 → app-lock → storage-and-data → packs/stickers/drafts →
 sharing → reminders/photo-ideas → design-system → trophies/inspiration.

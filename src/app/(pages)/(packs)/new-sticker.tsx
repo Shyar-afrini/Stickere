@@ -23,6 +23,7 @@ import {
   Toggle,
   showToast,
 } from "@/components/ui";
+import { PackGate } from "@/components/pack-gate";
 import { db } from "@/db";
 import { createSticker, updateSticker } from "@/db/mutations";
 import { stickers } from "@/db/schema";
@@ -31,6 +32,7 @@ import { useConfirmDiscard } from "@/hooks/use-confirm-discard";
 import { usePacks } from "@/hooks/use-packs";
 import { deleteDraft } from "@/lib/drafts";
 import { Haptic } from "@/lib/haptics";
+import { track } from "@/lib/observe";
 import { parseEmojis } from "@/lib/emoji";
 import {
   describeLocation,
@@ -45,7 +47,7 @@ import { getPopularTags, getStickerTags, normalizeTag } from "@/lib/tags";
 /** Longest caption or story, in characters. */
 const STORY_MAX = 280;
 
-export default function NewSticker() {
+function NewStickerContent() {
   const router = useRouter();
   const keyboard = useKeyboard();
   const params = useLocalSearchParams<{
@@ -247,6 +249,12 @@ export default function NewSticker() {
           story,
           location: location ?? undefined,
           sourceAssetId: params.assetId,
+        });
+      }
+      if (!existing) {
+        track("sticker_created", {
+          animated: image.mimeType === "image/gif",
+          edited: image.uri !== params.uri,
         });
       }
       if (params.draftId) deleteDraft(params.draftId);
@@ -499,3 +507,19 @@ export default function NewSticker() {
 }
 
 type EditorTab = "details" | "tags" | "pack" | "place";
+
+/** Editing a sticker of a locked pack, or adding to one, needs the pack open. */
+export default function NewSticker() {
+  const { stickerId, packId } = useLocalSearchParams<{
+    stickerId?: string;
+    packId?: string;
+  }>();
+  return (
+    <PackGate
+      stickerId={stickerId ? Number(stickerId) : null}
+      packId={packId ? Number(packId) : null}
+    >
+      <NewStickerContent />
+    </PackGate>
+  );
+}

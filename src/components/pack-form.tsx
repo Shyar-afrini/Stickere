@@ -27,6 +27,8 @@ import { useConfirmDiscard } from "@/hooks/use-confirm-discard";
 import { Spacing } from "@/constants/theme";
 import { useHeaderInset } from "@/hooks/use-header-inset";
 import { Haptic } from "@/lib/haptics";
+import { track } from "@/lib/observe";
+import { withSystemUI } from "@/lib/system-ui";
 import {
   deleteStickerImage,
   getStickerUri,
@@ -72,12 +74,14 @@ export function PackForm({ asPage = false }: { asPage?: boolean }) {
     setChoosing(true);
     let result: ImagePicker.ImagePickerResult;
     try {
-      result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.9,
-      });
+      result = await withSystemUI(() =>
+        ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ["images"],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.9,
+        }),
+      );
     } finally {
       setChoosing(false);
     }
@@ -107,7 +111,10 @@ export function PackForm({ asPage = false }: { asPage?: boolean }) {
 
       if (existing)
         updatePack({ id: existing.id, name, author, description, coverPath });
-      else createPack({ name, author, description, coverPath });
+      else {
+        createPack({ name, author, description, coverPath });
+        track("pack_created");
+      }
       // The replaced or removed cover file is no longer used by anything.
       if (existing?.coverPath && existing.coverPath !== coverPath)
         deleteStickerImage(existing.coverPath);

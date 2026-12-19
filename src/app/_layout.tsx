@@ -8,10 +8,12 @@ import { useEffect, useState } from "react";
 import { LoadingScreen } from "@/components/loading-screen";
 import { LoadingOverlayHost } from "@/components/loading-overlay";
 import { LockModal } from "@/components/lock-screen";
+import { PrivacyCover } from "@/components/privacy-cover";
 import { ToastHost, Screen, Text } from "@/components/ui";
 import { unlockApp, useLockState } from "@/lib/lock-state";
+import { useMarkInteractive, withObserveRoot } from "@/lib/observe";
 import "@/lib/geofence";
-import { db } from "@/db";
+import { db, enforceForeignKeys } from "@/db";
 import migrations from "../../drizzle/migrations";
 
 const MIN_LOADING_MS = 4000;
@@ -31,7 +33,8 @@ function AppLockGate() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
+  const markInteractive = useMarkInteractive();
   const { success, error } = useMigrations(db, migrations);
   // The app name is set in Calvino. A failed load falls back to the system font.
   const [fontsLoaded, fontError] = useFonts({
@@ -51,6 +54,16 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    if (success) enforceForeignKeys();
+  }, [success]);
+
+  const ready = success && shownLongEnough && (fontsLoaded || !!fontError);
+  // Time to interactive: the database is migrated, fonts are in and the loading animation is done.
+  useEffect(() => {
+    if (ready) markInteractive();
+  }, [ready, markInteractive]);
+
   if (error) {
     return (
       <Screen center bg="systemGroupedBackground">
@@ -59,7 +72,7 @@ export default function RootLayout() {
     );
   }
 
-  if (!success || !shownLongEnough || !(fontsLoaded || fontError)) {
+  if (!ready) {
     return <LoadingScreen />;
   }
 
@@ -80,7 +93,10 @@ export default function RootLayout() {
       </Stack>
       <LoadingOverlayHost />
       <AppLockGate />
+      <PrivacyCover />
       <ToastHost />
     </>
   );
 }
+
+export default withObserveRoot(RootLayout);

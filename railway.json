@@ -1,0 +1,12 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "buildCommand": "npm run server:build"
+  },
+  "deploy": {
+    "preDeployCommand": ["npm run server:migrate"],
+    "startCommand": "npm run server:start",
+    "healthcheckPath": "/health",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

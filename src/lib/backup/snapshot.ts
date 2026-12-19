@@ -101,6 +101,10 @@ export async function restoreBackupFile(bytes: Uint8Array) {
 
   // A locked pack needs a PIN to open; without one on this device it comes back unlocked rather than unreachable.
   const keepLocks = hasPin();
+  // Foreign keys are enforced: links to rows the backup doesn't have (left by older versions) are dropped.
+  const packIds = new Set(manifest.packs.map((row) => row.id));
+  const stickerIds = new Set(manifest.stickers.map((row) => row.id));
+  const tagIds = new Set(manifest.tags.map((row) => row.id));
   db.transaction((tx) => {
     tx.delete(stickerTags).run();
     tx.delete(stickers).run();
@@ -123,6 +127,8 @@ export async function restoreBackupFile(bytes: Uint8Array) {
         .values(
           rows.map((row) => ({
             ...row,
+            packId:
+              row.packId !== null && packIds.has(row.packId) ? row.packId : null,
             createdAt: new Date(row.createdAt),
             updatedAt: new Date(row.updatedAt),
           })),
@@ -130,7 +136,10 @@ export async function restoreBackupFile(bytes: Uint8Array) {
         .run();
     }
     for (const rows of chunks(manifest.tags)) tx.insert(tags).values(rows).run();
-    for (const rows of chunks(manifest.stickerTags)) {
+    const links = manifest.stickerTags.filter(
+      (row) => stickerIds.has(row.stickerId) && tagIds.has(row.tagId),
+    );
+    for (const rows of chunks(links)) {
       tx.insert(stickerTags).values(rows).run();
     }
   });

@@ -27,6 +27,9 @@ class WhatsAppPackRecord : Record {
   @Field var publisher: String = ""
   @Field var trayUri: String = ""
   @Field var stickers: List<StickerRecord> = emptyList()
+  // Store pages WhatsApp shows to people who receive a sticker from the pack. Empty until the app is published.
+  @Field var androidPlayStoreLink: String = ""
+  @Field var iosAppStoreLink: String = ""
 }
 
 class MakeStickerOptions : Record {
@@ -79,6 +82,8 @@ class StickerKitModule : Module() {
         .put("identifier", pack.identifier)
         .put("name", pack.name)
         .put("publisher", pack.publisher)
+        .put("androidPlayStoreLink", pack.androidPlayStoreLink)
+        .put("iosAppStoreLink", pack.iosAppStoreLink)
         .put("version", System.currentTimeMillis().toString())
         .put("stickers", manifestStickers)
       File(dir, WhatsAppStickerProvider.MANIFEST_FILE).writeText(manifest.toString())

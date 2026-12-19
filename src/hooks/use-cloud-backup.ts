@@ -12,6 +12,7 @@ import {
 import { BackupFormatError, MAX_BACKUP_BYTES } from "@/lib/backup/format";
 import { BackupTooLargeError, restoreBackupFile } from "@/lib/backup/snapshot";
 import { Haptic } from "@/lib/haptics";
+import { reportError, track } from "@/lib/observe";
 
 export const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -60,6 +61,10 @@ export function useCloudBackup() {
       Haptic.success();
       showToast(done);
     } catch (error) {
+      // A dropped connection or an expired session is expected; anything else is worth seeing.
+      if (!(error instanceof CloudBackupError && error.code !== "UNKNOWN")) {
+        reportError(error);
+      }
       Haptic.error();
       showToast(messageFor(error));
     } finally {
@@ -69,7 +74,8 @@ export function useCloudBackup() {
 
   const backUp = () =>
     run("backup", async () => {
-      await uploadCloudBackup();
+      const saved = await uploadCloudBackup();
+      track("backup_uploaded", { stickers: saved.stickerCount });
       await refresh();
       return "Backup saved";
     });
@@ -88,6 +94,7 @@ export function useCloudBackup() {
               const restored = await restoreBackupFile(
                 await downloadCloudBackup(backup.id),
               );
+              track("backup_restored", { stickers: restored.stickers });
               return `Restored ${restored.stickers} stickers`;
             }),
         },

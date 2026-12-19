@@ -15,6 +15,12 @@ export type WhatsAppPack = {
   stickers: StickerInput[];
   /** Every sticker is a GIF, sent as an animated WebP. Only supported on iOS for now. */
   animated?: boolean;
+  /**
+   * Store pages of this app. WhatsApp shows them to people who receive a sticker from the pack, so they can get
+   * the app. Leave empty until the app is published.
+   */
+  androidPlayStoreLink?: string;
+  iosAppStoreLink?: string;
 };
 
 export type TelegramPack = {

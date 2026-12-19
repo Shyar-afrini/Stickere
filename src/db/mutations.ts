@@ -15,7 +15,7 @@ import type { StickerLocation } from "@/lib/location";
 import { deleteStickerImage, saveStickerImage } from "@/lib/sticker-storage";
 
 // Writes are sync (expo-sqlite driver) and explicit about related rows instead
-// of relying on foreign key cascades. Every sticker change also touches its
+// of relying on foreign key cascades (which are enforced, see `enforceForeignKeys`). Every sticker change also touches its
 // pack's `updatedAt`: the packs list reads sticker counts and covers through
 // subqueries, so this is what makes that live query refresh.
 
@@ -102,6 +102,7 @@ export async function createSticker(input: NewStickerInput) {
   let created: Sticker;
   try {
     created = db.transaction((tx) => {
+      requirePack(tx, input.packId);
       const last = tx
         .select({ position: max(stickers.position) })
         .from(stickers)
@@ -171,6 +172,7 @@ export async function updateSticker(input: UpdateStickerInput) {
 
   try {
     db.transaction((tx) => {
+      requirePack(tx, input.packId);
       let position = current.position;
       if (input.packId !== current.packId) {
         const last = tx
@@ -332,6 +334,16 @@ function setStickerTags(tx: Tx, stickerId: number, names: string[]) {
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Refuses to write a sticker into a pack that was deleted (or never existed) meanwhile. */
+function requirePack(tx: Tx, packId: number) {
+  const pack = tx
+    .select({ id: packs.id })
+    .from(packs)
+    .where(eq(packs.id, packId))
+    .get();
+  if (!pack) throw new Error("This pack no longer exists.");
+}
 
 function touchPack(tx: Tx, packId: number) {
   tx.update(packs)

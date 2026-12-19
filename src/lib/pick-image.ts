@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 
 import { describePoint, type StickerLocation } from "@/lib/location";
+import { withSystemUI } from "@/lib/system-ui";
 
 export type PickedImage = {
   uri: string;
@@ -37,7 +38,7 @@ async function locationFromExif(
 
 /** Opens the system photo picker. Resolves to `null` if the user cancels. */
 export async function pickImage(): Promise<PickedImage | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await withSystemUI(() => ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     // Below 1 the picker re-encodes HEIC photos as JPEG (it kept them as HEIC at 1).
     quality: 0.99,
@@ -46,7 +47,7 @@ export async function pickImage(): Promise<PickedImage | null> {
     // them into JPEG and leaves PNG cut-outs alone, so transparency is kept.
     preferredAssetRepresentationMode:
       ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-  });
+  }));
   if (result.canceled) return null;
 
   const asset = result.assets[0];

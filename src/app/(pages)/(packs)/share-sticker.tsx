@@ -39,11 +39,14 @@ import {
   showToast,
 } from "@/components/ui";
 import { Duration, Springs } from "@/constants/motion";
+import { PackGate } from "@/components/pack-gate";
 import { db } from "@/db";
 import { packs, stickerTags, stickers, tags, type Sticker } from "@/db/schema";
 import { useTheme } from "@/hooks/use-theme";
 import { Haptic } from "@/lib/haptics";
 import { placeLabel } from "@/lib/location";
+import { track } from "@/lib/observe";
+import { withSystemUI } from "@/lib/system-ui";
 
 type CardStyle = "stamp" | "qr";
 const STYLES: { key: CardStyle; label: string }[] = [
@@ -177,10 +180,13 @@ function ShareBody() {
       Haptic.success();
       mark.set(withSpring(1, Springs.snappy));
       await pause(520);
-      await Sharing.shareAsync(uri, {
-        mimeType: "image/png",
-        UTI: "public.png",
-      });
+      await withSystemUI(() =>
+        Sharing.shareAsync(uri, {
+          mimeType: "image/png",
+          UTI: "public.png",
+        }),
+      );
+      track("card_shared", { style });
     } catch {
       showToast(
         "Couldn’t Share",
@@ -447,9 +453,12 @@ function Trail({
 }
 
 export default function ShareSticker() {
+  const { stickerId } = useLocalSearchParams<{ stickerId: string }>();
   return (
     <RouteSheet>
-      <ShareBody />
+      <PackGate stickerId={Number(stickerId)}>
+        <ShareBody />
+      </PackGate>
     </RouteSheet>
   );
 }

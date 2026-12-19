@@ -17,6 +17,7 @@ import { useHeaderInset } from "@/hooks/use-header-inset";
 import { getAuthClient } from "@/lib/auth/client";
 import { messageFor } from "@/lib/auth/messages";
 import { Haptic } from "@/lib/haptics";
+import { track } from "@/lib/observe";
 
 export default function SignIn() {
   const router = useRouter();
@@ -45,6 +46,7 @@ export default function SignIn() {
       setError(messageFor(out.error));
       return;
     }
+    track("signed_in", { method: signUp ? "sign_up" : "sign_in" });
     Haptic.success();
     router.back();
   };
