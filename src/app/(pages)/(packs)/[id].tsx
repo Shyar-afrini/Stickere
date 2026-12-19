@@ -5,6 +5,7 @@ import {
   Share,
   Smile,
   Trash2,
+  Users,
 } from "lucide-react-native";
 import { useState } from "react";
 import { Alert } from "react-native";
@@ -36,7 +37,8 @@ import {
 } from "@/lib/sticker-share";
 import { Haptic } from "@/lib/haptics";
 import { reportError, track } from "@/lib/observe";
-import { setResumeRoute } from "@/lib/settings";
+import { countExport, setResumeRoute } from "@/lib/settings";
+import { ACCOUNTS_ENABLED } from "@/lib/auth/config";
 
 export default function PackDetail() {
   const router = useRouter();
@@ -118,6 +120,7 @@ export default function PackDetail() {
     try {
       await sharePack(app, pack, selected);
       track("pack_exported", { app, stickers: selected.length });
+      countExport();
       if (
         app === "whatsapp" &&
         selected.some((sticker) => sticker.soundPath) &&
@@ -160,6 +163,20 @@ export default function PackDetail() {
           params: { packId },
         }),
     },
+    ...(ACCOUNTS_ENABLED && stickers.length > 0
+      ? [
+          {
+            key: "friends",
+            label: pack.sharedId ? "Shared with Friends" : "Share with Friends",
+            icon: Users,
+            onPress: () =>
+              router.push({
+                pathname: "/(pages)/(packs)/share-pack",
+                params: { packId },
+              }),
+          },
+        ]
+      : []),
     ...(stickers.length > 0
       ? [
           {

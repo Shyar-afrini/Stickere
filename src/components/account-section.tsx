@@ -5,6 +5,7 @@ import { ListRow, ListSection, showToast } from "@/components/ui";
 import { useCloudBackup } from "@/hooks/use-cloud-backup";
 import { getAuthClient } from "@/lib/auth/client";
 import { Haptic } from "@/lib/haptics";
+import { unregisterFriendNotifications } from "@/lib/push";
 
 /** Signed in: the account's name, a backup button and Sign Out. */
 function SignedIn({ name }: { name: string }) {
@@ -14,6 +15,7 @@ function SignedIn({ name }: { name: string }) {
 
   const signOut = async () => {
     setSigningOut(true);
+    await unregisterFriendNotifications();
     const out = await getAuthClient().signOut();
     setSigningOut(false);
     if (out.error) {
@@ -36,6 +38,10 @@ function SignedIn({ name }: { name: string }) {
       <ListRow
         label={name}
         onPress={() => router.push("/(pages)/(packs)/account")}
+      />
+      <ListRow
+        label="Friends"
+        onPress={() => router.push("/(pages)/(packs)/friends")}
       />
       <ListRow
         label="Back Up Now"

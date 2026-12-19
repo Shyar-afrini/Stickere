@@ -36,3 +36,9 @@ export const getArrivalReminders = () =>
 
 export const setArrivalReminders = (enabled: boolean) =>
   Storage.setItemSync(ARRIVAL_REMINDERS, enabled ? "on" : "off");
+
+const EXPORTS = "packExports";
+
+/** How many times a pack was sent to WhatsApp or Telegram from this phone, for the "Show Off" trophy. */
+export const getExportCount = () => Number(Storage.getItemSync(EXPORTS) ?? 0) || 0;
+export const countExport = () => Storage.setItemSync(EXPORTS, String(getExportCount() + 1));

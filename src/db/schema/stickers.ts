@@ -43,6 +43,13 @@ export const stickers = sqliteTable(
     // folder (`stickers/abc.opus`), at most 10 s. Null for a silent sticker.
     soundPath: text("sound_path"),
     soundDurationMs: integer("sound_duration_ms"),
+    // Friends: the shared sticker this one was uploaded as (in its pack's shared copy), so a pack update only sends
+    // what's new. Null until the pack is shared.
+    sharedId: text("shared_id"),
+    // Credit for a sticker saved or remixed from a friend's pack: the shared sticker it came from and its
+    // author's @handle. Sharing this sticker again passes the credit on.
+    remixOfId: text("remix_of_id"),
+    creditHandle: text("credit_handle"),
     // Order of the sticker inside its pack.
     position: integer("position").notNull().default(0),
     // Where the sticker belongs. All location fields are null for stickers

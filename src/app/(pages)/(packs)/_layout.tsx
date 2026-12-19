@@ -56,6 +56,12 @@ export default function PacksLayout() {
       <Stack.Screen name="new-pack" options={{ ...SHEET, title: "New Pack" }} />
       <Stack.Screen name="pack-page" options={{ title: "New Pack" }} />
       <Stack.Screen name="drafts" options={{ title: "Drafts" }} />
+      <Stack.Screen name="friends" options={{ title: "Friends" }} />
+      <Stack.Screen name="friend/[code]" options={{ title: "" }} />
+      <Stack.Screen name="shared/index" options={{ title: "Friends’ Packs" }} />
+      <Stack.Screen name="shared/[id]" options={{ title: "" }} />
+      <Stack.Screen name="shared/add" options={{ title: "Add a Sticker" }} />
+      <Stack.Screen name="share-pack" options={{ title: "" }} />
       <Stack.Screen
         name="edit-image"
         options={{ title: "", gestureEnabled: false }}

@@ -15,7 +15,9 @@ import { usePacks } from "@/hooks/use-packs";
 import { useReorder } from "@/hooks/use-reorder";
 import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
 import { Stack, useRouter } from "expo-router";
-import { Bell, Layers } from "lucide-react-native";
+import { Bell, Layers, Users } from "lucide-react-native";
+
+import { ACCOUNTS_ENABLED } from "@/lib/auth/config";
 
 export default function Packs() {
   const router = useRouter();
@@ -52,6 +54,13 @@ export default function Packs() {
               <HeaderButton label="Done" bold onPress={stopEditing} />
             ) : (
               <>
+                {ACCOUNTS_ENABLED && (
+                  <HeaderButton
+                    icon={Users}
+                    accessibilityLabel="Friends’ packs"
+                    onPress={() => router.push("/(pages)/(packs)/shared")}
+                  />
+                )}
                 <HeaderButton
                   icon={Bell}
                   accessibilityLabel="Reminders"

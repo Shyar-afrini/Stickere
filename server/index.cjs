@@ -1,4 +1,4 @@
-// Serves the app's API routes (/api/auth, /api/backup) from the server build made by `npm run server:build`.
+// Serves the app's API routes (/api/auth, /api/backup, /api/friends, /api/packs, ...) and share-link pages from the server build made by `npm run server:build`.
 // Railway runs this with `npm run server:start`; it listens on PORT and reads the server secrets from the
 // environment (see .env.example). It never serves the native app.
 // CommonJS on purpose: expo-server's ES module build can't be loaded by Node directly.
@@ -26,8 +26,9 @@ const server = createServer((req, res) => {
     res.end("ok");
     return;
   }
-  // Only the API is public; the web build of the screens is not part of the product.
-  if (!req.url?.startsWith("/api/")) {
+  // Only the API and the share-link pages (/p/<pack>, /f/<invite>) are public; the web build of the screens is not
+  // part of the product.
+  if (!/^\/(api|p|f)\//.test(req.url ?? "")) {
     res.writeHead(404, { "content-type": "text/plain" });
     res.end("Not found");
     return;

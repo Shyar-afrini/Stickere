@@ -8,7 +8,7 @@ module.exports = {
     {
       displayName: "app",
       preset: "jest-expo",
-      moduleNameMapper,
+      moduleNameMapper: { ...moduleNameMapper, "^lucide-react-native$": "<rootDir>/jest/lucide-react-native.js" },
       testMatch: ["<rootDir>/src/**/__tests__/**/*.test.ts?(x)"],
     },
     {

@@ -13,6 +13,8 @@ export const packs = sqliteTable("packs", {
   // Order in the packs list; only changes when the user reorders.
   position: integer("position").notNull().default(0),
   isLocked: integer("is_locked", { mode: "boolean" }).notNull().default(false),
+  // The shared copy of this pack on the server (`/api/packs/<id>`), once it has been shared with friends.
+  sharedId: text("shared_id"),
   ...timestamps,
 });
 
