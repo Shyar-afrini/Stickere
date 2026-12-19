@@ -17,22 +17,22 @@ private let telegramType = "org.telegram.third-party.stickerset"
 private let pasteboardLifetime: TimeInterval = 60
 
 struct StickerRecord: Record {
-  @Field var uri: String
+  @Field var uri: String = ""
   @Field var emojis: [String] = []
 }
 
 struct WhatsAppPackRecord: Record {
-  @Field var identifier: String
-  @Field var name: String
-  @Field var publisher: String
-  @Field var trayUri: String
-  @Field var stickers: [StickerRecord]
+  @Field var identifier: String = ""
+  @Field var name: String = ""
+  @Field var publisher: String = ""
+  @Field var trayUri: String = ""
+  @Field var stickers: [StickerRecord] = []
   /// Every sticker is a GIF. WhatsApp wants a pack to be all animated or all still.
   @Field var animated: Bool = false
 }
 
 struct TelegramPackRecord: Record {
-  @Field var stickers: [StickerRecord]
+  @Field var stickers: [StickerRecord] = []
 }
 
 final class AppNotInstalledException: GenericException<String> {

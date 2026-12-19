@@ -101,7 +101,8 @@
       ],
       "expo-notifications",
       "expo-sharing",
-      "./plugins/with-mlkit-models"
+      "./plugins/with-mlkit-models",
+      "./plugins/with-modular-libwebp"
     ],
     "experiments": {
       "typedRoutes": true,
