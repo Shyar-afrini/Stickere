@@ -42,6 +42,12 @@ const server = createServer((req, res) => {
 const port = Number(process.env.PORT) || 3000;
 server.listen(port, () => console.log(`Stickerê API listening on port ${port}`));
 
+// Railway sends SIGTERM when the service goes to sleep or is redeployed: finish open requests, then exit cleanly.
+const SHUTDOWN_GRACE_MS = 5000;
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => server.close(() => process.exit(0)));
+  process.on(signal, () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref();
+  });
 }

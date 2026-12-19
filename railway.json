@@ -5,7 +5,7 @@
   },
   "deploy": {
     "preDeployCommand": ["npm run server:migrate"],
-    "startCommand": "npm run server:start",
+    "startCommand": "node server/index.cjs",
     "healthcheckPath": "/health",
     "restartPolicyType": "ON_FAILURE"
   }

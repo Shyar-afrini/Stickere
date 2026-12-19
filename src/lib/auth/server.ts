@@ -28,6 +28,11 @@ export const auth = betterAuth({
   // The app's own scheme, for the deep links the Expo plugin hands back after sign-in.
   trustedOrigins: ["stickere://"],
   plugins: [expo()],
+  // Railway's edge puts the caller's address in X-Real-IP (X-Forwarded-For holds a chain Better Auth won't trust
+  // without a proxy list), so sign-in rate limits apply per person instead of to everyone at once.
+  advanced: {
+    ipAddress: { ipAddressHeaders: ["x-real-ip"] },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
