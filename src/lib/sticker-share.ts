@@ -10,12 +10,25 @@ import {
 
 import type { Pack, Sticker } from "@/db/schema";
 import { getStickerUri } from "@/lib/sticker-storage";
+import { withSystemUI } from "@/lib/system-ui";
 
 // WhatsApp requires 3–30 stickers per pack; Telegram requires at least one.
 // Both need at least one emoji per sticker, WhatsApp at most three.
 const WHATSAPP_MIN = 3;
 const WHATSAPP_MAX = 30;
 const FALLBACK_EMOJI = "🙂";
+
+/**
+ * The app's store pages, set at build time once it is published (`EXPO_PUBLIC_PLAY_STORE_URL`,
+ * `EXPO_PUBLIC_APP_STORE_URL`). WhatsApp shows them on every sticker sent from an exported pack, so people who
+ * receive one can get Stickerê. Only https links are passed on.
+ */
+const storeLink = (value: string | undefined) =>
+  value?.trim().startsWith("https://") ? value.trim() : "";
+const STORE_LINKS = {
+  android: storeLink(process.env.EXPO_PUBLIC_PLAY_STORE_URL),
+  ios: storeLink(process.env.EXPO_PUBLIC_APP_STORE_URL),
+};
 
 export class ShareError extends Error {}
 
@@ -73,19 +86,22 @@ export async function sharePack(
       );
     }
     const inputs = toInputs(shareable);
-    await shareToWhatsApp({
+    // WhatsApp opens in front of the app; coming back from it must not relock the pack.
+    await withSystemUI(() => shareToWhatsApp({
       identifier: `pack-${pack.id}`,
       name: pack.name,
       publisher: pack.author ?? "Stickerê",
       trayUri: inputs[0].uri,
       stickers: inputs,
       animated,
-    });
+      androidPlayStoreLink: STORE_LINKS.android,
+      iosAppStoreLink: STORE_LINKS.ios,
+    }));
     return;
   }
 
   if (shareable.length === 0) {
     throw new ShareError("Add at least one sticker first.");
   }
-  await shareToTelegram({ stickers: toInputs(shareable) });
+  await withSystemUI(() => shareToTelegram({ stickers: toInputs(shareable) }));
 }

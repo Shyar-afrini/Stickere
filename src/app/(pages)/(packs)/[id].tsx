@@ -1,4 +1,11 @@
-import { Ellipsis, Pencil, Share, Smile, Trash2 } from "lucide-react-native";
+import {
+  Ellipsis,
+  PackageX,
+  Pencil,
+  Share,
+  Smile,
+  Trash2,
+} from "lucide-react-native";
 import { useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
@@ -16,10 +23,11 @@ import {
 import { deletePack, reorderStickers } from "@/db/mutations";
 import { useReorder } from "@/hooks/use-reorder";
 import { usePack } from "@/hooks/use-packs";
-import { unlockPack, useLockState } from "@/lib/lock-state";
+import { relockPack, unlockPack, useLockState } from "@/lib/lock-state";
 import { startNewSticker } from "@/lib/add-sticker";
 import { ShareError, sharePack, type StickerApp } from "@/lib/sticker-share";
 import { Haptic } from "@/lib/haptics";
+import { reportError, track } from "@/lib/observe";
 import { setResumeRoute } from "@/lib/settings";
 
 export default function PackDetail() {
@@ -45,19 +53,41 @@ export default function PackDetail() {
     return null;
   }
 
-  if (pack?.isLocked && !unlockedPacks.has(packId)) {
+  const leave = () =>
+    router.canGoBack() ? router.back() : router.replace("/(pages)/(packs)");
+
+  // Deleted, a stale link, or not a pack id at all: nothing here can be added to.
+  if (!pack) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: "" }} />
+        <EmptyState
+          icon={PackageX}
+          title="Pack Not Found"
+          description="This pack was deleted or doesn’t exist."
+          action={{ label: "Back to Packs", onPress: leave }}
+        />
+      </Screen>
+    );
+  }
+
+  if (pack.isLocked && !unlockedPacks.has(packId)) {
     return <LockScreen title={pack.name} onUnlock={() => unlockPack(packId)} />;
   }
 
   const share = async (app: StickerApp) => {
-    if (!pack || sharing) return;
+    if (sharing) return;
     setSharing(true);
     setLoadingOverlay(true);
     // If the system restarts the app while the other app is in front, it comes back to this pack.
     setResumeRoute(`/(pages)/(packs)/${packId}`);
     try {
       await sharePack(app, pack, stickers);
+      track("pack_exported", { app, stickers: stickers.length });
     } catch (error) {
+      track("pack_export_failed", { app });
+      // Rule failures (too few stickers, no WhatsApp) are expected; anything else is worth seeing.
+      if (!(error instanceof ShareError)) reportError(error);
       const message =
         error instanceof ShareError
           ? error.message
@@ -112,10 +142,14 @@ export default function PackDetail() {
       label: "Delete Pack",
       icon: Trash2,
       destructive: true,
-      confirm: "Tap again to delete",
+      confirm:
+        stickers.length === 0
+          ? `Delete “${pack.name}”?`
+          : `Delete “${pack.name}” and its ${stickers.length} sticker${stickers.length === 1 ? "" : "s"}?`,
       onPress: () => {
-        router.back();
+        leave();
         deletePack(packId);
+        relockPack(packId);
       },
     },
   ];
@@ -124,7 +158,7 @@ export default function PackDetail() {
     <Screen>
       <Stack.Screen
         options={{
-          title: pack?.name ?? "",
+          title: pack.name,
           headerRight: () =>
             reorder.editing ? (
               <HeaderButton label="Done" bold onPress={reorder.stopEditing} />
@@ -172,7 +206,7 @@ export default function PackDetail() {
 
       <Menu
         open={menuOpen}
-        title={pack?.name ?? "Pack"}
+        title={pack.name}
         items={menuItems}
         onClose={() => setMenuOpen(false)}
       />

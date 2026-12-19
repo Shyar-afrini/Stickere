@@ -1,18 +1,26 @@
+import { expoClient } from "@better-auth/expo/client";
+import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
-import { createExpoClient, type ExpoClient } from "@authentik/auth/expo";
 
 import { SCHEME, getAuthUrl } from "./config";
 
-let client: ExpoClient | null = null;
+const createClient = () =>
+  createAuthClient({
+    baseURL: getAuthUrl(),
+    plugins: [
+      expoClient({
+        scheme: SCHEME,
+        storagePrefix: SCHEME,
+        storage: SecureStore,
+      }),
+    ],
+  });
+
+type AuthClient = ReturnType<typeof createClient>;
+let client: AuthClient | null = null;
 
 /** One client for the whole app, created on first use so a build with accounts off never touches it. */
-export function getAuthClient(): ExpoClient {
-  client ??= createExpoClient({
-    url: getAuthUrl(),
-    scheme: SCHEME,
-    storage: SecureStore,
-    // Only email + password and two-factor for now; add `emailOtp`, `magicLink` or `social` once product decides.
-    methods: {},
-  });
+export function getAuthClient(): AuthClient {
+  client ??= createClient();
   return client;
 }

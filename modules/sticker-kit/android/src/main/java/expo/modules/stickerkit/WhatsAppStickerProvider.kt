@@ -70,7 +70,12 @@ class WhatsAppStickerProvider : ContentProvider() {
       )
     )
     for (pack in packs) {
-      cursor.addRow(arrayOf(pack.identifier, pack.name, pack.publisher, TRAY_FILE, "", "", "", "", "", "", pack.version, 0, 0))
+      cursor.addRow(
+        arrayOf(
+          pack.identifier, pack.name, pack.publisher, TRAY_FILE, pack.androidPlayStoreLink, pack.iosAppStoreLink,
+          "", "", "", "", pack.version, 0, 0,
+        )
+      )
     }
     cursor.setNotificationUri(context!!.contentResolver, uri)
     return cursor
@@ -89,6 +94,8 @@ class WhatsAppStickerProvider : ContentProvider() {
     val identifier: String,
     val name: String,
     val publisher: String,
+    val androidPlayStoreLink: String,
+    val iosAppStoreLink: String,
     val version: String,
     val stickers: List<Pair<String, List<String>>>,
   )
@@ -104,6 +111,9 @@ class WhatsAppStickerProvider : ContentProvider() {
         identifier = json.getString("identifier"),
         name = json.getString("name"),
         publisher = json.getString("publisher"),
+        // Packs written by older builds have no links.
+        androidPlayStoreLink = json.optString("androidPlayStoreLink"),
+        iosAppStoreLink = json.optString("iosAppStoreLink"),
         version = json.getString("version"),
         stickers = (0 until stickers.length()).map { index ->
           val item = stickers.getJSONObject(index)

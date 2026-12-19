@@ -15,7 +15,7 @@ import { usePacks } from "@/hooks/use-packs";
 import { Spacing } from "@/constants/theme";
 import { useHeaderInset } from "@/hooks/use-header-inset";
 import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
-import { relockPack, unlockPack, useLockState } from "@/lib/lock-state";
+import { relockPack, useLockState } from "@/lib/lock-state";
 import {
   authenticateWithBiometrics,
   biometricsAvailable,
@@ -81,7 +81,10 @@ export default function Settings() {
       return setPackLocked(pack.id, true);
     }
     // Removing a lock needs the PIN or Face ID, unless the pack is already open.
-    if (unlockedPacks.has(pack.id)) return setPackLocked(pack.id, false);
+    if (unlockedPacks.has(pack.id)) {
+      setPackLocked(pack.id, false);
+      return relockPack(pack.id);
+    }
     setUnlocking(pack);
   };
 
@@ -155,7 +158,7 @@ export default function Settings() {
         onCancel={() => setUnlocking(null)}
         onUnlock={() => {
           if (unlocking) {
-            unlockPack(unlocking.id);
+            // The lock is gone, so nothing needs to remember the pack as unlocked.
             setPackLocked(unlocking.id, false);
           }
           setUnlocking(null);

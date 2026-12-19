@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { PinPad } from "@/components/pin-pad";
 import { Box, Button, Icon, Modal, Pressable, Screen } from "@/components/ui";
 import {
-  authenticateWithBiometrics,
+  biometricUnlock,
   biometricsAvailable,
+  pinErrorMessage,
   verifyPin,
 } from "@/lib/security";
 import { getFaceId } from "@/lib/settings";
@@ -22,7 +23,10 @@ export function LockScreen({ title, onUnlock, onCancel }: Props) {
   const [biometrics, setBiometrics] = useState(false);
 
   const tryBiometrics = async () => {
-    if (await authenticateWithBiometrics(title)) onUnlock();
+    const result = await biometricUnlock(title);
+    if (result === "ok") return onUnlock();
+    // Not recognised: say so and leave the PIN pad ready. A cancel ("Use PIN") needs no message.
+    if (result === "failed") setError("Not recognised. Enter your PIN.");
   };
 
   useEffect(() => {
@@ -42,12 +46,8 @@ export function LockScreen({ title, onUnlock, onCancel }: Props) {
 
   const check = async (pin: string) => {
     const result = await verifyPin(pin);
-    if (result === "ok") return onUnlock();
-    setError(
-      result === "locked"
-        ? "Too many attempts. Try again in 30 seconds."
-        : "Wrong PIN. Try again.",
-    );
+    if (result.status === "ok") return onUnlock();
+    setError(pinErrorMessage(result));
   };
 
   return (

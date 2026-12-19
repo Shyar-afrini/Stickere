@@ -46,6 +46,7 @@ import {
   showToast,
 } from "@/components/ui";
 import { Colors } from "@/constants/theme";
+import { PackGate } from "@/components/pack-gate";
 import { db } from "@/db";
 import { inOpenPack } from "@/db/filters";
 import { stickers } from "@/db/schema";
@@ -187,7 +188,7 @@ function BrushRow({
 }
 
 /** First step of creating a sticker: tools on top of the photo, then Next goes to the details. */
-export default function EditImage() {
+function EditImageContent() {
   const router = useRouter();
   const headerInset = useHeaderInset();
   const insets = useSafeAreaInsets();
@@ -802,5 +803,28 @@ export default function EditImage() {
         )}
       </ScrollView>
     </Screen>
+  );
+}
+
+/** Editing a sticker of a locked pack, or adding to one, needs the pack open. */
+export default function EditImage() {
+  const route = useLocalSearchParams<{
+    stickerId?: string;
+    packId?: string;
+    draftId?: string;
+  }>();
+  // A draft carries the params it was started with, so a resumed draft is checked against its own pack.
+  const [draftParams] = useState(() =>
+    route.draftId ? getDraft(route.draftId)?.params : undefined,
+  );
+  const stickerId = draftParams?.stickerId ?? route.stickerId;
+  const packId = draftParams?.packId ?? route.packId;
+  return (
+    <PackGate
+      stickerId={stickerId ? Number(stickerId) : null}
+      packId={packId ? Number(packId) : null}
+    >
+      <EditImageContent />
+    </PackGate>
   );
 }

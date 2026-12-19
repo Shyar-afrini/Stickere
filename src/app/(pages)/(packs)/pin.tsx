@@ -5,7 +5,7 @@ import { PinPad } from "@/components/pin-pad";
 import { Screen } from "@/components/ui";
 import { setPackLocked } from "@/db/mutations";
 import { useHeaderInset } from "@/hooks/use-header-inset";
-import { hasPin, setPin, verifyPin } from "@/lib/security";
+import { hasPin, pinErrorMessage, setPin, verifyPin } from "@/lib/security";
 import { setAppLock } from "@/lib/settings";
 
 type Step = "current" | "new" | "confirm";
@@ -31,13 +31,8 @@ export default function PinSetup() {
 
     if (step === "current") {
       const result = await verifyPin(pin);
-      if (result === "ok") setStep("new");
-      else
-        setError(
-          result === "locked"
-            ? "Too many attempts. Try again in 30 seconds."
-            : "Wrong PIN. Try again.",
-        );
+      if (result.status === "ok") setStep("new");
+      else setError(pinErrorMessage(result));
     } else if (step === "new") {
       setFirst(pin);
       setStep("confirm");

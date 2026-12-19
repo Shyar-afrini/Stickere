@@ -29,6 +29,9 @@ struct WhatsAppPackRecord: Record {
   @Field var stickers: [StickerRecord]
   /// Every sticker is a GIF. WhatsApp wants a pack to be all animated or all still.
   @Field var animated: Bool = false
+  /// Store pages WhatsApp shows to people who receive a sticker from the pack. Empty until the app is published.
+  @Field var androidPlayStoreLink: String = ""
+  @Field var iosAppStoreLink: String = ""
 }
 
 struct TelegramPackRecord: Record {
@@ -105,6 +108,12 @@ public final class StickerKitModule: Module {
       ]
       if pack.animated {
         json["animated_sticker_pack"] = true
+      }
+      if !pack.androidPlayStoreLink.isEmpty {
+        json["android_play_store_link"] = pack.androidPlayStoreLink
+      }
+      if !pack.iosAppStoreLink.isEmpty {
+        json["ios_app_store_link"] = pack.iosAppStoreLink
       }
       try await Self.send(json, type: whatsAppType, to: "whatsapp://stickerPack")
     }

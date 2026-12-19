@@ -25,6 +25,7 @@ import {
   showToast,
 } from "@/components/ui";
 import { Haptic } from "@/lib/haptics";
+import { PackGate } from "@/components/pack-gate";
 import { db } from "@/db";
 import { deleteSticker } from "@/db/mutations";
 import { useHeaderInset } from "@/hooks/use-header-inset";
@@ -85,7 +86,7 @@ function Action({
 }
 
 /** Share-card view of one sticker: a stamp with share, copy, edit and delete actions. */
-export default function StickerCard() {
+function StickerCardContent() {
   const router = useRouter();
   const headerInset = useHeaderInset();
   const { stickerId } = useLocalSearchParams<{ stickerId: string }>();
@@ -239,5 +240,14 @@ export default function StickerCard() {
         />
       </Box>
     </Screen>
+  );
+}
+
+export default function StickerCard() {
+  const { stickerId } = useLocalSearchParams<{ stickerId: string }>();
+  return (
+    <PackGate stickerId={Number(stickerId)}>
+      <StickerCardContent />
+    </PackGate>
   );
 }

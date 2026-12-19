@@ -1,13 +1,5 @@
-import * as LocalAuthentication from "expo-local-authentication";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  useAccount,
-  useAuth,
-  useBiometricGate,
-  useSessions,
-  type SessionInfo,
-} from "@authentik/auth/expo";
 
 import {
   Box,
@@ -21,26 +13,32 @@ import {
   showToast,
 } from "@/components/ui";
 import { Spacing } from "@/constants/theme";
+import { BackupSection } from "@/components/backup-section";
 import { useHeaderInset } from "@/hooks/use-header-inset";
 import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
+import { getAuthClient } from "@/lib/auth/client";
 import { messageFor } from "@/lib/auth/messages";
-import { useAuthMethods } from "@/lib/auth/methods";
 import { Haptic } from "@/lib/haptics";
+import { authenticateWithBiometrics, biometricsAvailable } from "@/lib/security";
 
-const deviceName = (session: SessionInfo) =>
-  session.userAgent?.split(" ")[0] || "Unknown device";
+type Device = {
+  id: string;
+  token: string;
+  userAgent?: string | null;
+  createdAt: Date | string;
+};
+
+const deviceName = (device: Device) =>
+  device.userAgent?.split(" ")[0] || "Unknown device";
 
 export default function Account() {
   const router = useRouter();
   const headerInset = useHeaderInset();
   const tabInset = useTabBarInset();
-  const auth = useAuth();
-  const sessions = useSessions();
-  const account = useAccount();
-  const methods = useAuthMethods();
-  const gate = useBiometricGate(LocalAuthentication);
+  const auth = getAuthClient();
+  const { data: session, isPending } = auth.useSession();
 
-  const [devices, setDevices] = useState<SessionInfo[]>([]);
+  const [devices, setDevices] = useState<Device[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -48,33 +46,29 @@ export default function Account() {
   const [password, setPassword] = useState("");
 
   const loadDevices = useCallback(async () => {
-    const out = await sessions.list();
-    if (!out.error) setDevices(out.sessions);
-  }, [sessions]);
+    const out = await auth.listSessions();
+    if (!out.error && out.data) setDevices(out.data as Device[]);
+  }, [auth]);
 
   useEffect(() => {
-    if (auth.status !== "signed-in") return;
+    if (!session) return;
     let live = true;
-    sessions.list().then((out) => {
-      if (live && !out.error) setDevices(out.sessions);
+    auth.listSessions().then((out) => {
+      if (live && !out.error && out.data) setDevices(out.data as Device[]);
     });
     return () => {
       live = false;
     };
-    // Reload only when the signed-in state changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.status]);
+  }, [session, auth]);
 
-  // Signed out (or session ended on the server): nothing to show here.
+  // Signed out (or the session ended on the server): nothing to show here.
   useEffect(() => {
-    if (auth.status === "signed-out") router.back();
-  }, [auth.status, router]);
+    if (!isPending && !session) router.back();
+  }, [isPending, session, router]);
 
   const run = async (
     key: string,
-    action: () => Promise<{
-      error: { code: Parameters<typeof messageFor>[0] } | null;
-    }>,
+    action: () => Promise<{ error: { code?: string; status?: number } | null }>,
     done?: () => void,
   ) => {
     setBusy(key);
@@ -82,7 +76,7 @@ export default function Account() {
     setBusy(null);
     if (out.error) {
       Haptic.error();
-      showToast(messageFor(out.error.code));
+      showToast(messageFor(out.error));
       return;
     }
     Haptic.success();
@@ -90,17 +84,21 @@ export default function Account() {
   };
 
   const confirmDelete = async () => {
-    // Biometrics first when the phone has them; the password below is asked either way.
-    const verdict = await gate("Delete your Stickerê account");
-    if (verdict === "failed") return;
+    // Face ID or Touch ID first when the phone has them; the password is asked either way.
+    if (await biometricsAvailable()) {
+      const verified = await authenticateWithBiometrics(
+        "Delete your Stickerê account",
+      );
+      if (!verified) return;
+    }
     if (!password) {
       showToast("Enter your password to delete the account.");
       return;
     }
-    run("delete", () => account.deleteAccount(password));
+    run("delete", () => auth.deleteUser({ password }));
   };
 
-  if (auth.status !== "signed-in") return <Screen />;
+  if (!session) return <Screen />;
 
   return (
     <Screen>
@@ -115,54 +113,56 @@ export default function Account() {
       >
         <ListSection
           title="Account"
-          footer={
-            auth.offline
-              ? "Can’t reach the server. Showing your last known account."
-              : "Your stickers stay on this device when you sign out."
-          }
+          footer="Your stickers stay on this device when you sign out."
         >
           <ListRow
-            label={auth.user?.name || "Signed in"}
-            detail={auth.user?.email ?? undefined}
+            label={session.user.name || "Signed in"}
           />
           <ListRow
             label="Sign Out"
             tinted
             loading={busy === "out"}
-            onPress={() => run("out", auth.signOut)}
+            onPress={() => run("out", () => auth.signOut())}
           />
         </ListSection>
+
+        <BackupSection />
 
         <ListSection title="Devices">
           {devices.length === 0 ? (
             <ListRow label="This device" />
           ) : (
-            devices.map((device) => (
-              <ListRow
-                key={device.id}
-                label={device.current ? "This device" : deviceName(device)}
-                detail={new Date(device.createdAt).toLocaleDateString()}
-                tinted={!device.current}
-                loading={busy === device.token}
-                onPress={
-                  device.current
-                    ? undefined
-                    : () =>
-                        run(
-                          device.token,
-                          () => sessions.revoke(device.token),
-                          loadDevices,
-                        )
-                }
-              />
-            ))
+            devices.map((device) => {
+              const isCurrent = device.token === session.session.token;
+              return (
+                <ListRow
+                  key={device.id}
+                  label={isCurrent ? "This device" : deviceName(device)}
+                  detail={new Date(device.createdAt).toLocaleDateString()}
+                  tinted={!isCurrent}
+                  loading={busy === device.token}
+                  onPress={
+                    isCurrent
+                      ? undefined
+                      : () =>
+                          run(
+                            device.token,
+                            () => auth.revokeSession({ token: device.token }),
+                            loadDevices,
+                          )
+                  }
+                />
+              );
+            })
           )}
           {devices.length > 1 ? (
             <ListRow
               label="Sign Out Everywhere Else"
               tinted
               loading={busy === "others"}
-              onPress={() => run("others", sessions.revokeOthers, loadDevices)}
+              onPress={() =>
+                run("others", () => auth.revokeOtherSessions(), loadDevices)
+              }
             />
           ) : null}
         </ListSection>
@@ -197,9 +197,10 @@ export default function Account() {
               run(
                 "password",
                 () =>
-                  account.changePassword({
+                  auth.changePassword({
                     currentPassword: current,
                     newPassword: next,
+                    revokeOtherSessions: true,
                   }),
                 () => {
                   setCurrent("");
@@ -211,54 +212,53 @@ export default function Account() {
           />
         </Box>
 
-        {methods?.accountDeletion ? (
-          <Box gap="md">
-            {deleting ? (
-              <>
-                <ListSection
-                  title="Delete Account"
-                  footer="This removes your account from the server. Stickers on this device are kept."
-                >
-                  <TextField
-                    placeholder="Password"
-                    accessibilityLabel="Password"
-                    secureTextEntry
-                    autoComplete="current-password"
-                    value={password}
-                    onChangeText={setPassword}
-                  />
-                </ListSection>
-                <Box px="lg" gap="sm">
-                  <Button
-                    title="Delete Account"
-                    variant="destructive"
-                    loading={busy === "delete"}
-                    onPress={confirmDelete}
-                  />
-                  <Button
-                    title="Cancel"
-                    variant="plain"
-                    onPress={() => setDeleting(false)}
-                  />
-                </Box>
-              </>
-            ) : (
-              <Box px="lg">
+        <Box gap="md">
+          {deleting ? (
+            <>
+              <ListSection
+                title="Delete Account"
+                footer="This removes your account from the server. Stickers on this device are kept."
+              >
+                <TextField
+                  placeholder="Password"
+                  accessibilityLabel="Password"
+                  secureTextEntry
+                  autoComplete="current-password"
+                  value={password}
+                  onChangeText={setPassword}
+                />
+              </ListSection>
+              <Box px="lg" gap="sm">
                 <Button
                   title="Delete Account"
                   variant="destructive"
-                  onPress={() => setDeleting(true)}
+                  loading={busy === "delete"}
+                  onPress={confirmDelete}
+                />
+                <Button
+                  title="Cancel"
+                  variant="plain"
+                  onPress={() => setDeleting(false)}
                 />
               </Box>
-            )}
-          </Box>
-        ) : null}
+            </>
+          ) : (
+            <Box px="lg">
+              <Button
+                title="Delete Account"
+                variant="destructive"
+                onPress={() => setDeleting(true)}
+              />
+            </Box>
+          )}
+        </Box>
         <Text
           variant="footnote"
           color="secondaryLabel"
           style={{ marginHorizontal: 32 }}
         >
-          Two-factor setup is managed on the account server for now.
+          Your account is kept on the Stickerê server. Your stickers are kept on
+          this device.
         </Text>
       </ScrollView>
     </Screen>

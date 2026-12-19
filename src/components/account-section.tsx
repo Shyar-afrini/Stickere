@@ -1,31 +1,64 @@
 import { useRouter } from "expo-router";
-import { useAuth } from "@authentik/auth/expo";
+import { useState } from "react";
 
-import { ListRow, ListSection } from "@/components/ui";
+import { ListRow, ListSection, showToast } from "@/components/ui";
+import { useCloudBackup } from "@/hooks/use-cloud-backup";
+import { getAuthClient } from "@/lib/auth/client";
+import { Haptic } from "@/lib/haptics";
 
-/** Settings → Account. Only mounted when accounts are on (inside the Authentik provider). */
+/** Signed in: the account's name, a backup button and Sign Out. */
+function SignedIn({ name }: { name: string }) {
+  const router = useRouter();
+  const { latest, busy, backUp } = useCloudBackup();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const signOut = async () => {
+    setSigningOut(true);
+    const out = await getAuthClient().signOut();
+    setSigningOut(false);
+    if (out.error) {
+      Haptic.error();
+      showToast("Couldn’t sign out. Try again.");
+      return;
+    }
+    Haptic.success();
+  };
+
+  return (
+    <ListSection
+      title="Account"
+      footer={
+        latest
+          ? `Last backup ${new Date(latest.createdAt).toLocaleString()}.`
+          : "Your stickers stay on this device when you sign out."
+      }
+    >
+      <ListRow
+        label={name}
+        onPress={() => router.push("/(pages)/(packs)/account")}
+      />
+      <ListRow
+        label="Back Up Now"
+        tinted
+        loading={busy === "backup"}
+        onPress={busy ? undefined : backUp}
+      />
+      <ListRow
+        label="Sign Out"
+        tinted
+        loading={signingOut}
+        onPress={signingOut ? undefined : signOut}
+      />
+    </ListSection>
+  );
+}
+
+/** Settings → Account. Only mounted when accounts are on. */
 export function AccountSection() {
   const router = useRouter();
-  const auth = useAuth();
+  const { data, isPending } = getAuthClient().useSession();
 
-  if (auth.status === "signed-in") {
-    return (
-      <ListSection
-        title="Account"
-        footer={
-          auth.offline
-            ? "Can’t reach the server. Showing your last known account."
-            : undefined
-        }
-      >
-        <ListRow
-          label={auth.user?.name || "Account"}
-          detail={auth.user?.email ?? undefined}
-          onPress={() => router.push("/(pages)/(packs)/account")}
-        />
-      </ListSection>
-    );
-  }
+  if (data) return <SignedIn name={data.user.name || "Account"} />;
 
   return (
     <ListSection
@@ -35,7 +68,7 @@ export function AccountSection() {
       <ListRow
         label="Sign In"
         tinted
-        loading={auth.status === "loading"}
+        loading={isPending}
         onPress={() => router.push("/(pages)/(packs)/sign-in")}
       />
     </ListSection>

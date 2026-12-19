@@ -13,7 +13,8 @@ export const stickers = sqliteTable(
   "stickers",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    // A sticker can live outside any pack; deleting a pack keeps its stickers.
+    // Deleting a pack deletes its stickers too (`deletePack` does it explicitly, with their image files).
+    // `set null` is only a safety net for a pack row removed some other way.
     packId: integer("pack_id").references(() => packs.id, {
       onDelete: "set null",
     }),
