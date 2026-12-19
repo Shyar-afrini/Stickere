@@ -93,7 +93,10 @@ export async function POST(request: Request) {
         output,
       ],
       { timeout: ENCODE_TIMEOUT_MS },
-    );
+    ).catch(() => {
+      // An empty result (e.g. `start` past the end of the recording) can't be probed: nothing usable came out.
+      throw new UnreadableSound();
+    });
     const durationMs = Math.round(Number(stdout.trim()) * 1000);
     const sound = await readFile(output);
     if (!durationMs || !sound.length) throw new UnreadableSound();
