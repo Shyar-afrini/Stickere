@@ -33,7 +33,7 @@ Rules every plan inherits (from `CLAUDE.md` and `docs/ui-approach.md`):
 | [navigation-and-tab-bar](navigation-and-tab-bar/) | shipped, gaps | route/label naming drift, 4 s forced splash (P2) |
 | [design-system](design-system/) | partial | literal colours/spacing, 3 confirm patterns, 4 scrims (P2) |
 | [storage-and-data](storage-and-data/) | shipped, gaps | foreign keys off, full-size images stored, orphan files (P0/P1) |
-| authentik-auth (plans live in `~/Programing/Authentik/plans/authentik-auth/`) | app phases 1–3 done (flagged), app on `@authentik/auth` 2.3.0; 2.4.0 published, 2.5.0 (personal organizations) built, unpublished | app key + license key must stay server-side; `localhost` fails on devices |
+| authentik-auth | **removed 2026-12-19**: auth now uses its own Auth database (Railway) and backups the Backups database | the new auth flow is not built in the app yet |
 | [cloud-backup](cloud-backup/) | planned; `@nexus/files` 0.3.0 published | publish `@authentik/auth` 2.5.0, enable personal organizations for `stickere`, build the backup service, then app schema (uuid) |
 | [dependencies-and-config](dependencies-and-config/) | needs cleanup | **`password.txt` tracked in git** (P0) |
 

@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@authentik/auth": "2.3.0",
     "@better-auth/expo": "^1.7.16",
     "@expo-google-fonts/caveat": "^0.4.2",
     "@shopify/react-native-skia": "2.14.0",

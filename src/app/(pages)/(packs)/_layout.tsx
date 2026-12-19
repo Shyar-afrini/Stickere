@@ -51,8 +51,6 @@ export default function PacksLayout() {
       />
       <Stack.Screen name="settings" options={{ title: "Settings" }} />
       <Stack.Screen name="pin" options={{ title: "" }} />
-      <Stack.Screen name="sign-in" options={{ title: "" }} />
-      <Stack.Screen name="account" options={{ title: "Account" }} />
       <Stack.Screen name="new-pack" options={{ ...SHEET, title: "New Pack" }} />
       <Stack.Screen name="pack-page" options={{ title: "New Pack" }} />
       <Stack.Screen name="drafts" options={{ title: "Drafts" }} />
