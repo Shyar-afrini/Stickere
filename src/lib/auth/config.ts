@@ -21,14 +21,15 @@ function devServerUrl() {
 }
 
 /**
- * The validated URL of the Better Auth routes (`/api/auth`): the dev server in development, otherwise
- * `EXPO_PUBLIC_AUTH_URL` (the deployed server, https). Throws when it is missing, or plain http outside development.
+ * The validated URL of the API (`/api/auth`, `/api/backup`, `/api/sound`): `EXPO_PUBLIC_AUTH_URL`, the deployed
+ * server on Railway. In development, leaving it empty uses the Expo dev server's own API routes instead (no
+ * ffmpeg there, so sounds need the deployed server). Throws when neither is set, or on plain http outside development.
  */
 export function getAuthUrl(): string {
   if (cached) return cached;
   const url =
-    devServerUrl() ??
-    process.env.EXPO_PUBLIC_AUTH_URL?.trim().replace(/\/+$/, "");
+    process.env.EXPO_PUBLIC_AUTH_URL?.trim().replace(/\/+$/, "") ||
+    devServerUrl();
   if (!url) throw new Error("EXPO_PUBLIC_AUTH_URL is not set.");
   if (!__DEV__ && !url.startsWith("https://")) {
     throw new Error("EXPO_PUBLIC_AUTH_URL must be https:// outside development.");

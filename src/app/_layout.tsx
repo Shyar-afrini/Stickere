@@ -14,6 +14,7 @@ import { unlockApp, useLockState } from "@/lib/lock-state";
 import { useMarkInteractive, withObserveRoot } from "@/lib/observe";
 import "@/lib/geofence";
 import { db, enforceForeignKeys } from "@/db";
+import { compactLibrary } from "@/lib/compact-library";
 import migrations from "../../drizzle/migrations";
 
 const MIN_LOADING_MS = 4000;
@@ -61,7 +62,10 @@ function RootLayout() {
   const ready = success && shownLongEnough && (fontsLoaded || !!fontError);
   // Time to interactive: the database is migrated, fonts are in and the loading animation is done.
   useEffect(() => {
-    if (ready) markInteractive();
+    if (!ready) return;
+    markInteractive();
+    // Shrinks stickers saved before compaction existed; once done it returns at once on later launches.
+    void compactLibrary();
   }, [ready, markInteractive]);
 
   if (error) {

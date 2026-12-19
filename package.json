@@ -68,7 +68,7 @@
     "dev": "expo start --dev-client",
     "server:build": "expo export --platform web",
     "server:start": "node server/index.cjs",
-    "server:migrate": "drizzle-kit migrate --config drizzle.auth.config.ts && drizzle-kit migrate --config drizzle.backup.config.ts",
+    "server:migrate": "node server/migrate.cjs",
     "build:dev:android": "npx eas-cli@latest build --profile development --platform android",
     "build:dev:ios": "npx eas-cli@latest build --profile development --platform ios",
     "build:dev": "npx eas-cli@latest build --profile development --platform all",

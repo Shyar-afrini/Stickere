@@ -106,7 +106,7 @@ export function PackForm({ asPage = false }: { asPage?: boolean }) {
     setSaving(true);
     try {
       let coverPath = existing?.coverPath ?? null;
-      if (cover?.picked) coverPath = await saveStickerImage(cover.uri);
+      if (cover?.picked) coverPath = (await saveStickerImage(cover.uri)).path;
       else if (cover === null) coverPath = null;
 
       if (existing)
