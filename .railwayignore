@@ -1,0 +1,11 @@
+# Files `railway up` must never upload
+password.txt
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+/ios
+/android
+.expo/
+.git/

@@ -13,16 +13,29 @@ production they run as one Node service on Railway, next to the two Postgres dat
 
 ## Deploy on Railway
 
-1. In the Railway project that holds the **Auth** and **Backups** Postgres services, add a service from this
-   GitHub repository. Railway reads `railway.json`.
-2. Set its variables (never in the app, never in git):
-   - `AUTH_DATABASE_URL`: a reference to the Auth database's `DATABASE_URL`.
-   - `BACKUP_DATABASE_URL`: a reference to the Backups database's `DATABASE_URL`.
-   - `BETTER_AUTH_SECRET`: a new random string, `openssl rand -base64 32`.
-   - `BETTER_AUTH_URL`: the service's public https URL, for example `https://stickere-api.up.railway.app`.
-3. Generate a public domain for the service and deploy. The server refuses to start if a variable is missing.
-4. Check `https://<domain>/health` answers `ok` and `https://<domain>/api/auth/ok` answers `{"ok":true}`.
-5. In EAS, set `EXPO_PUBLIC_AUTH_URL` to the same https URL and `EXPO_PUBLIC_FEATURE_ACCOUNTS=1`, then build.
+The **API** service already exists in the Stickerê project (production, europe-west4): 0.5 vCPU, 0.5 GB RAM,
+serverless (sleeps when idle and wakes on the next request), domain `https://api-production-cc4feafe.up.railway.app`,
+with the variables below set. It has no code yet, because the code is not on GitHub. Upload it from this folder:
+
+```
+npx @railway/cli login
+npx @railway/cli link --project 3a2439f5-fe73-4ce8-a2ff-3e0d4009a8ff --environment production --service API
+npx @railway/cli up --service API
+```
+
+`.railwayignore` keeps secrets, `node_modules` and native folders out of the upload. Run `up` again after each change.
+
+Its variables (never in the app, never in git):
+   - `AUTH_DATABASE_URL`: `${{Auth.DATABASE_URL}}`.
+   - `BACKUP_DATABASE_URL`: `${{Backups.DATABASE_URL}}`.
+   - `BETTER_AUTH_SECRET`: a random string. Changing it signs everyone out.
+   - `BETTER_AUTH_URL`: `https://api-production-cc4feafe.up.railway.app`.
+
+After the upload:
+
+1. The server refuses to start if a variable is missing. The first request after it sleeps takes a few seconds.
+2. Check `https://<domain>/health` answers `ok` and `https://<domain>/api/auth/ok` answers `{"ok":true}`.
+3. In EAS, set `EXPO_PUBLIC_AUTH_URL` to the same https URL and `EXPO_PUBLIC_FEATURE_ACCOUNTS=1`, then build.
 
 `drizzle-kit` (a dev dependency) runs the migrations. If Railway's image leaves dev dependencies out, run
 `npm run server:migrate` once from a machine with both database URLs set instead, and remove `preDeployCommand`.
