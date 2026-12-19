@@ -15,15 +15,8 @@ production they run as one Node service on Railway, next to the two Postgres dat
 
 The **API** service already exists in the Stickerê project (production, europe-west4): 0.5 vCPU, 0.5 GB RAM,
 serverless (sleeps when idle and wakes on the next request), domain `https://api-production-cc4feafe.up.railway.app`,
-with the variables below set. It has no code yet, because the code is not on GitHub. Upload it from this folder:
-
-```
-npx @railway/cli login
-npx @railway/cli link --project 3a2439f5-fe73-4ce8-a2ff-3e0d4009a8ff --environment production --service API
-npx @railway/cli up --service API
-```
-
-`.railwayignore` keeps secrets, `node_modules` and native folders out of the upload. Run `up` again after each change.
+with the variables below set. It deploys from this GitHub repository and redeploys on every push to its branch
+(`claude/project-thread-uhxe2r` until that PR merges; then switch the service to `main` in Railway settings).
 
 Its variables (never in the app, never in git):
    - `AUTH_DATABASE_URL`: `${{Auth.DATABASE_URL}}`.
