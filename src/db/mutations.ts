@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import { syncGeofences } from "@/lib/geofence";
 import type { StickerLocation } from "@/lib/location";
+import { saveStickerSound } from "@/lib/sound/sticker-sound";
 import { deleteStickerImage, saveStickerImage } from "@/lib/sticker-storage";
 
 // Writes are sync (expo-sqlite driver) and explicit about related rows instead
@@ -94,7 +95,12 @@ type NewStickerInput = {
   location?: StickerLocation;
   /** Library photo this sticker was made from, so it is not suggested again. */
   sourceAssetId?: string;
+  /** Encoded sound (`encodeSound`) that plays when the sticker is tapped in WhatsApp. */
+  sound?: StickerSoundInput;
 };
+
+/** A sound from `encodeSound`: an Opus file in the cache and its length. It is copied into permanent storage. */
+type StickerSoundInput = { uri: string; durationMs: number };
 
 export async function createSticker(input: NewStickerInput) {
   const saved = await saveStickerImage(input.sourceUri);
@@ -106,6 +112,7 @@ export async function createSticker(input: NewStickerInput) {
     ...saved.compacted,
   };
 
+  const soundPath = input.sound ? saveStickerSound(input.sound.uri) : null;
   let created: Sticker;
   try {
     created = db.transaction((tx) => {
@@ -128,6 +135,8 @@ export async function createSticker(input: NewStickerInput) {
           emojis: input.emojis ?? [],
           story: input.story?.trim() || null,
           isAnimated: image.mimeType === "image/gif",
+          soundPath,
+          soundDurationMs: input.sound?.durationMs ?? null,
           position: (last?.position ?? -1) + 1,
           ...input.location,
         })
@@ -141,6 +150,7 @@ export async function createSticker(input: NewStickerInput) {
     });
   } catch (error) {
     deleteStickerImage(path);
+    if (soundPath) deleteStickerImage(soundPath);
     throw error;
   }
 
@@ -163,6 +173,8 @@ type UpdateStickerInput = {
     height: number;
     mimeType: string;
   };
+  /** A new sound, `null` to remove the sticker's sound, or left out to keep it. */
+  sound?: StickerSoundInput | null;
 };
 
 export async function updateSticker(input: UpdateStickerInput) {
@@ -178,6 +190,11 @@ export async function updateSticker(input: UpdateStickerInput) {
     : undefined;
   const path = saved?.path ?? current.path;
   const image = input.image && { ...input.image, ...saved?.compacted };
+  const soundPath =
+    input.sound === undefined
+      ? current.soundPath
+      : input.sound && saveStickerSound(input.sound.uri);
+  const soundChanged = soundPath !== current.soundPath;
 
   try {
     db.transaction((tx) => {
@@ -206,6 +223,10 @@ export async function updateSticker(input: UpdateStickerInput) {
             height: image.height,
             isAnimated: image.mimeType === "image/gif",
           }),
+          ...(soundChanged && {
+            soundPath,
+            soundDurationMs: input.sound?.durationMs ?? null,
+          }),
           latitude: input.location?.latitude ?? null,
           longitude: input.location?.longitude ?? null,
           radiusMeters: input.location?.radiusMeters ?? null,
@@ -224,10 +245,12 @@ export async function updateSticker(input: UpdateStickerInput) {
     });
   } catch (error) {
     if (input.image) deleteStickerImage(path);
+    if (soundChanged && soundPath) deleteStickerImage(soundPath);
     throw error;
   }
 
   if (input.image) deleteStickerImage(current.path);
+  if (soundChanged && current.soundPath) deleteStickerImage(current.soundPath);
   // Reminders only depend on where stickers are and which pack they are in.
   const moved =
     current.packId !== input.packId ||
@@ -266,7 +289,8 @@ export function setPackLocked(packId: number, locked: boolean) {
 }
 
 export function deleteSticker(
-  sticker: Pick<Sticker, "id" | "path" | "packId">,
+  sticker: Pick<Sticker, "id" | "path" | "packId"> &
+    Partial<Pick<Sticker, "soundPath">>,
 ) {
   db.transaction((tx) => {
     tx.delete(stickerTags).where(eq(stickerTags.stickerId, sticker.id)).run();
@@ -274,6 +298,7 @@ export function deleteSticker(
     if (sticker.packId !== null) touchPack(tx, sticker.packId);
   });
   deleteStickerImage(sticker.path);
+  if (sticker.soundPath) deleteStickerImage(sticker.soundPath);
   void syncGeofences();
 }
 
@@ -285,7 +310,11 @@ export function deletePack(packId: number) {
     .where(eq(packs.id, packId))
     .get();
   const owned = db
-    .select({ id: stickers.id, path: stickers.path })
+    .select({
+      id: stickers.id,
+      path: stickers.path,
+      soundPath: stickers.soundPath,
+    })
     .from(stickers)
     .where(eq(stickers.packId, packId))
     .all();
@@ -299,7 +328,10 @@ export function deletePack(packId: number) {
     tx.delete(packs).where(eq(packs.id, packId)).run();
   });
 
-  for (const sticker of owned) deleteStickerImage(sticker.path);
+  for (const sticker of owned) {
+    deleteStickerImage(sticker.path);
+    if (sticker.soundPath) deleteStickerImage(sticker.soundPath);
+  }
   if (cover?.path) deleteStickerImage(cover.path);
   void syncGeofences();
 }

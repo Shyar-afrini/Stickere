@@ -39,6 +39,10 @@ export const stickers = sqliteTable(
     isFavorite: integer("is_favorite", { mode: "boolean" })
       .notNull()
       .default(false),
+    // Optional sound that plays when the sticker is tapped in WhatsApp: an Ogg Opus file in the documents
+    // folder (`stickers/abc.opus`), at most 10 s. Null for a silent sticker.
+    soundPath: text("sound_path"),
+    soundDurationMs: integer("sound_duration_ms"),
     // Order of the sticker inside its pack.
     position: integer("position").notNull().default(0),
     // Where the sticker belongs. All location fields are null for stickers

@@ -11,6 +11,8 @@ private let maxStickerBytes = 100 * 1024
 // WhatsApp's limits for animated stickers.
 private let maxAnimatedBytes = 500 * 1024
 private let maxAnimatedMilliseconds = 10_000
+// WhatsApp's limit for a sticker sound.
+private let maxSoundBytes = 256 * 1024
 private let minFrameMilliseconds = 8
 private let whatsAppType = "net.whatsapp.third-party.sticker-pack"
 private let telegramType = "org.telegram.third-party.stickerset"
@@ -19,6 +21,8 @@ private let pasteboardLifetime: TimeInterval = 60
 struct StickerRecord: Record {
   @Field var uri: String
   @Field var emojis: [String] = []
+  /// Optional sound WhatsApp plays when the sticker is tapped (.opus or .m4a). Empty for a silent sticker.
+  @Field var soundUri: String = ""
 }
 
 struct WhatsAppPackRecord: Record {
@@ -60,6 +64,12 @@ final class UnsupportedDeviceException: Exception {
   }
 }
 
+final class StickerSoundException: GenericException<String> {
+  override var reason: String {
+    "The sound at \(param) isn't an .opus or .m4a file of 256 KB or less."
+  }
+}
+
 final class StickerImageException: GenericException<String> {
   override var reason: String {
     "Could not read or encode the sticker image at \(param)."
@@ -77,6 +87,11 @@ public final class StickerKitModule: Module {
       }
     }
 
+    // iOS doesn't let an app read another app's version.
+    AsyncFunction("installedVersion") { (_: String) -> String? in
+      nil
+    }
+
     AsyncFunction("makeSticker") { (uri: String, options: MakeStickerOptions) -> [String: Any] in
       try Self.makeSticker(uri: uri, outline: options.outline)
     }
@@ -89,14 +104,18 @@ public final class StickerKitModule: Module {
       let tray = try Self.render(pack.trayUri, side: traySide)
       var stickers: [[String: Any]] = []
       for sticker in pack.stickers {
-        stickers.append([
+        var item: [String: Any] = [
           "image_data": try (pack.animated
             ? Self.renderAnimatedWebP(sticker.uri, side: stickerSide, maxBytes: maxAnimatedBytes)
             : Self.renderWebP(sticker.uri, side: stickerSide, maxBytes: maxStickerBytes))
             .base64EncodedString(),
           "emojis": sticker.emojis,
           "accessibility_text": "",
-        ])
+        ]
+        if !sticker.soundUri.isEmpty {
+          item["sound_data"] = try Self.soundData(sticker.soundUri).base64EncodedString()
+        }
+        stickers.append(item)
       }
 
       var json: [String: Any] = [
@@ -140,6 +159,17 @@ public final class StickerKitModule: Module {
       ]
       try await Self.send(json, type: telegramType, to: "tg://importStickers")
     }
+  }
+
+  /// The bytes of a sticker sound. WhatsApp checks the format itself; one it can't read fails the whole pack, so
+  /// the app validates sounds before exporting.
+  private static func soundData(_ uri: String) throws -> Data {
+    guard let url = URL(string: uri), ["opus", "m4a"].contains(url.pathExtension.lowercased()),
+      let data = try? Data(contentsOf: url), data.count <= maxSoundBytes
+    else {
+      throw StickerSoundException(uri)
+    }
+    return data
   }
 
   private static func scheme(for app: String) -> String? {

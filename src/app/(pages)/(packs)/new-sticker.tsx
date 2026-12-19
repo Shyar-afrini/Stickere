@@ -24,6 +24,7 @@ import {
   showToast,
 } from "@/components/ui";
 import { PackGate } from "@/components/pack-gate";
+import { SoundField, type StickerSound } from "@/components/sound-field";
 import { db } from "@/db";
 import { createSticker, updateSticker } from "@/db/mutations";
 import { stickers } from "@/db/schema";
@@ -41,6 +42,7 @@ import {
 } from "@/lib/location";
 import type { PickedImage } from "@/lib/pick-image";
 import { openAppSettings } from "@/lib/platform";
+import { getSoundUri } from "@/lib/sound/sticker-sound";
 import { getStickerUri } from "@/lib/sticker-storage";
 import { getPopularTags, getStickerTags, normalizeTag } from "@/lib/tags";
 
@@ -144,6 +146,17 @@ function NewStickerContent() {
   );
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The sticker's sound. A stored one is shown by its file; a new recording replaces it on save.
+  const [initialSound] = useState<StickerSound | null>(() =>
+    existing?.soundPath && existing.soundDurationMs != null
+      ? {
+          uri: getSoundUri(existing.soundPath),
+          durationMs: existing.soundDurationMs,
+        }
+      : null,
+  );
+  const [sound, setSound] = useState(initialSound);
+  const [soundBusy, setSoundBusy] = useState(false);
 
   // Explicit choice, then a pack just made from here, then the pack this screen was opened from,
   // then the first pack.
@@ -161,7 +174,8 @@ function NewStickerContent() {
     story !== (existing?.story ?? "") ||
     tagList.join(",") !== initialTags.join(",") ||
     chosenPackId !== undefined ||
-    locationOn !== (initialLocation !== null);
+    locationOn !== (initialLocation !== null) ||
+    sound?.uri !== initialSound?.uri;
   const { allowLeave, confirm } = useConfirmDiscard(dirty && !saving);
 
   const canSave =
@@ -169,6 +183,7 @@ function NewStickerContent() {
     selectedPackId !== undefined &&
     name.trim().length > 0 &&
     !locating &&
+    !soundBusy &&
     !saving;
 
   const addTag = (text: string) => {
@@ -225,6 +240,7 @@ function NewStickerContent() {
           tags: tagList,
           story,
           location,
+          sound: sound?.uri === initialSound?.uri ? undefined : sound,
           image:
             image.uri === original?.uri &&
             original.uri === getStickerUri(existing.path)
@@ -249,12 +265,14 @@ function NewStickerContent() {
           story,
           location: location ?? undefined,
           sourceAssetId: params.assetId,
+          sound: sound ?? undefined,
         });
       }
       if (!existing) {
         track("sticker_created", {
           animated: image.mimeType === "image/gif",
           edited: image.uri !== params.uri,
+          sound: sound !== null,
         });
       }
       if (params.draftId) deleteDraft(params.draftId);
@@ -283,6 +301,7 @@ function NewStickerContent() {
       ? []
       : [{ key: "pack" as const, label: "Pack" }]),
     { key: "place", label: "Place" },
+    { key: "sound", label: "Sound" },
   ];
 
   // Measured, so the sheet is as tall as its header, image, tabs and the open tab's fields, no more.
@@ -461,6 +480,14 @@ function NewStickerContent() {
                   </ListSection>
                 )}
 
+                {tab === "sound" && (
+                  <SoundField
+                    value={sound}
+                    onChange={setSound}
+                    onBusyChange={setSoundBusy}
+                  />
+                )}
+
                 {tab === "place" && (
                   <ListSection
                     footer={
@@ -506,7 +533,7 @@ function NewStickerContent() {
   );
 }
 
-type EditorTab = "details" | "tags" | "pack" | "place";
+type EditorTab = "details" | "tags" | "pack" | "place" | "sound";
 
 /** Editing a sticker of a locked pack, or adding to one, needs the pack open. */
 export default function NewSticker() {

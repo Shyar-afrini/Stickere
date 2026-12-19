@@ -22,11 +22,13 @@ const ROWS_PER_INSERT = 50;
 
 const imagePaths = () => {
   const paths = new Set<string>();
-  for (const { path } of db
-    .select({ path: stickers.path })
+  for (const { path, soundPath } of db
+    .select({ path: stickers.path, soundPath: stickers.soundPath })
     .from(stickers)
     .all()) {
     paths.add(path);
+    // Sounds live next to the images and travel in the backup the same way.
+    if (soundPath) paths.add(soundPath);
   }
   for (const { coverPath } of db
     .select({ coverPath: packs.coverPath })

@@ -25,7 +25,7 @@ const lib: typeof import("expo-observe") | null = available
 /** The events Stickerê records, and the attributes each one may carry. */
 type Events = {
   pack_created: Record<string, never>;
-  sticker_created: { animated: boolean; edited: boolean };
+  sticker_created: { animated: boolean; edited: boolean; sound: boolean };
   pack_exported: { app: "whatsapp" | "telegram"; stickers: number };
   pack_export_failed: { app: "whatsapp" | "telegram" };
   card_shared: { style: string };

@@ -4,6 +4,11 @@ export type StickerInput = {
   /** file:// URI of the sticker image. */
   uri: string;
   emojis: string[];
+  /**
+   * file:// URI of the sound WhatsApp plays when the sticker is tapped: Ogg Opus (`.opus`) or AAC (`.m4a`),
+   * at most 10 s and 256 KB. WhatsApp only; Telegram ignores it. Check it first: one bad sound fails the pack.
+   */
+  soundUri?: string;
 };
 
 export type WhatsAppPack = {

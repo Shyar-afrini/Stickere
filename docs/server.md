@@ -9,6 +9,7 @@ production they run as one Node service on Railway, next to the two Postgres dat
 | `npm run server:build` | `expo export --platform web`: bundles the API routes into `dist/server` |
 | `npm run server:migrate` | Applies `drizzle/auth` to the Auth database and `drizzle/backup` to the Backups database |
 | `npm run server:start` | `node server/index.cjs`: serves `/api/*` on `PORT`, plus `/health` for Railway |
+| `/api/sound` | Encodes a recording into a WhatsApp sticker sound (mono Ogg Opus, 32 kbps, under 10 s) with ffmpeg. Needs `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg` on the service (set) |
 | `railway.json` | Tells Railway to build, migrate before each deploy, start, and health-check `/health` |
 
 ## Deploy on Railway
