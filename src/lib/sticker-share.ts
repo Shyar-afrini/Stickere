@@ -13,6 +13,7 @@ import type { Pack, Sticker } from "@/db/schema";
 import { soundProblem, type SoundProblem } from "@/lib/sound/format";
 import { getSoundUri, soundBytes } from "@/lib/sound/sticker-sound";
 import { getStickerUri } from "@/lib/sticker-storage";
+import { isVersionBelow } from "@/lib/version";
 import { withSystemUI } from "@/lib/system-ui";
 
 // WhatsApp requires 3–30 stickers per pack; Telegram requires at least one.
@@ -50,7 +51,7 @@ function toInputs(stickers: Sticker[], withSounds = false): StickerInput[] {
 }
 
 /** The first WhatsApp for Android that plays sticker sounds. Older versions add the pack without them. */
-const SOUNDS_MIN_ANDROID = [2, 26, 48, 10];
+export const SOUNDS_MIN_ANDROID = [2, 26, 48, 10] as const;
 
 /**
  * True when WhatsApp is known to be too old to play sticker sounds (Android only: iOS can't read another app's
@@ -60,15 +61,7 @@ export async function whatsAppDropsSounds() {
   if (Platform.OS !== "android") return false;
   const version = await installedVersion("whatsapp");
   if (!version) return false;
-  const parts = version
-    .split(/[^\d]+/)
-    .filter(Boolean)
-    .map(Number);
-  for (let i = 0; i < SOUNDS_MIN_ANDROID.length; i++) {
-    const part = parts[i] ?? 0;
-    if (part !== SOUNDS_MIN_ANDROID[i]) return part < SOUNDS_MIN_ANDROID[i];
-  }
-  return false;
+  return isVersionBelow(version, SOUNDS_MIN_ANDROID);
 }
 
 export type SoundIssue = { sticker: Sticker; problem: SoundProblem };

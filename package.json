@@ -58,11 +58,16 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@react-native/jest-preset": "^0.88.2",
+    "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "babel-plugin-inline-import": "^3.0.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "jest": "^30.5.2",
+    "jest-expo": "~58.0.16",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -86,7 +91,10 @@
     "db:auth:generate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs generate --config drizzle.auth.config.ts",
     "db:auth:migrate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs migrate --config drizzle.auth.config.ts",
     "db:backup:generate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs generate --config drizzle.backup.config.ts",
-    "db:backup:migrate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs migrate --config drizzle.backup.config.ts"
+    "db:backup:migrate": "node --env-file=.env ./node_modules/drizzle-kit/bin.cjs migrate --config drizzle.backup.config.ts",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:app": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects app",
+    "test:server": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects server"
   },
   "private": true,
   "allowScripts": {

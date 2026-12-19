@@ -70,10 +70,17 @@ export function readManifest(bytes: Uint8Array) {
   const start = HEADER_BYTES;
   if (start + length > bytes.length) throw new BackupFormatError("Truncated");
 
-  const manifest = JSON.parse(
-    new TextDecoder().decode(bytes.subarray(start, start + length)),
-  ) as BackupManifest;
+  let manifest: BackupManifest;
+  try {
+    manifest = JSON.parse(
+      new TextDecoder().decode(bytes.subarray(start, start + length)),
+    ) as BackupManifest;
+  } catch {
+    throw new BackupFormatError("Damaged manifest");
+  }
   if (
+    typeof manifest !== "object" ||
+    manifest === null ||
     !Array.isArray(manifest.packs) ||
     !Array.isArray(manifest.stickers) ||
     !Array.isArray(manifest.tags) ||
