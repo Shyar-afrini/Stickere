@@ -19,6 +19,7 @@ import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
 import { getAuthClient } from "@/lib/auth/client";
 import { messageFor } from "@/lib/auth/messages";
 import { Haptic } from "@/lib/haptics";
+import { unregisterFriendNotifications } from "@/lib/push";
 import { authenticateWithBiometrics, biometricsAvailable } from "@/lib/security";
 
 type Device = {
@@ -122,7 +123,13 @@ export default function Account() {
             label="Sign Out"
             tinted
             loading={busy === "out"}
-            onPress={() => run("out", () => auth.signOut())}
+            onPress={() =>
+              run("out", async () => {
+                // This phone stops getting the account's friend notifications.
+                await unregisterFriendNotifications();
+                return auth.signOut();
+              })
+            }
           />
         </ListSection>
 

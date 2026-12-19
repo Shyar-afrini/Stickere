@@ -22,6 +22,13 @@
       "when": 1795334977119,
       "tag": "0002_lonely_titania",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797688136326,
+      "tag": "0003_social",
+      "breakpoints": true
     }
   ]
 }

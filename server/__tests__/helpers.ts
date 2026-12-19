@@ -18,6 +18,33 @@ export function request(
 export const authMock = () => ({
   getRequestUser: async (req: Request) => {
     const id = req.headers.get("x-test-user");
-    return id ? { id } : null;
+    // The display name is the id with a capital, so "ana" is "Ana".
+    return id ? { id, name: id[0].toUpperCase() + id.slice(1) } : null;
   },
 });
+
+/** A JSON request as the app sends it. */
+export const jsonRequest = (path: string, method: string, user: string | undefined, body?: unknown) =>
+  new Request(`http://localhost${path}`, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { ...(user ? { "x-test-user": user } : {}), "content-type": "application/json" },
+  });
+
+/** Runs every migration in `drizzle/<name>` on a PGlite database, in order. */
+export async function migrate(client: { exec: (sql: string) => Promise<unknown> }, name: string) {
+  const { readFileSync, readdirSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
+  const { join } = jest.requireActual<typeof import("node:path")>("node:path");
+  const dir = join(__dirname, "../../drizzle", name);
+  for (const file of readdirSync(dir).filter((entry) => entry.endsWith(".sql")).sort()) {
+    await client.exec(readFileSync(join(dir, file), "utf8").replaceAll("--> statement-breakpoint", ""));
+  }
+}
+
+/** An in-memory Postgres and Drizzle on it, for `jest.mock` factories. */
+export function memoryDb() {
+  const { PGlite } = jest.requireActual("@electric-sql/pglite");
+  const { drizzle } = jest.requireActual("drizzle-orm/pglite");
+  const client = new PGlite();
+  return { client, db: drizzle(client) };
+}

@@ -163,6 +163,13 @@ function StickerCardContent() {
         Swipe the stamp in any direction to flip it
       </Text>
 
+      {sticker.creditHandle ? (
+        // Saved or remixed from a friend: their name stays with it, here and when it is shared again.
+        <Text variant="footnote" color="secondaryLabel">
+          Original by @{sticker.creditHandle}
+        </Text>
+      ) : null}
+
       {sticker.story ? (
         // The diary entry: the memory behind the sticker, in a quiet card under the stamp.
         <Box

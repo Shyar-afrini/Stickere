@@ -69,6 +69,9 @@ function NewStickerContent() {
     placeName?: string;
     locality?: string;
     country?: string;
+    /** Remixed from a friend's shared sticker: its id and its author's @handle, for the credit. */
+    remixOfId?: string;
+    creditHandle?: string;
   }>();
   const { packs } = usePacks();
   // Opened with a `stickerId` to edit an existing sticker instead of adding one.
@@ -266,6 +269,9 @@ function NewStickerContent() {
           location: location ?? undefined,
           sourceAssetId: params.assetId,
           sound: sound ?? undefined,
+          credit: params.remixOfId
+            ? { remixOfId: params.remixOfId, handle: params.creditHandle ?? "" }
+            : undefined,
         });
       }
       if (!existing) {

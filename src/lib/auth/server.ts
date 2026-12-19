@@ -2,10 +2,10 @@ import { expo } from "@better-auth/expo";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 
 import * as schema from "@/db/auth/schema";
-import { backup } from "@/db/backup/schema";
+import { backup, sharedPack, sharedSticker } from "@/db/backup/schema";
+import { authDb } from "@/lib/auth/db";
 import { backupDb } from "@/lib/backup/server";
 
 /**
@@ -13,9 +13,10 @@ import { backupDb } from "@/lib/backup/server";
  * and talks to the production database, so it must stay out of the native bundle.
  *
  * The account database lives online (`AUTH_DATABASE_URL`, Postgres), reached through Drizzle, and holds
- * authentication data only. Backups are in a separate database and the sticker data stays on the device in SQLite.
+ * authentication data and the friends graph. Backups and shared packs are in a separate database, and the sticker
+ * library stays on the device in SQLite.
  */
-const db = drizzle(process.env.AUTH_DATABASE_URL!);
+const db = authDb;
 
 export const auth = betterAuth({
   appName: "Stickerê",
@@ -40,9 +41,17 @@ export const auth = betterAuth({
   user: {
     deleteUser: {
       enabled: true,
-      // The backup database has no link to this one, so the account's backups are removed here.
+      // The backup database has no link to this one, so the account's backups, the packs it shared and the stickers
+      // it added to friends' packs are removed here. Its friends, blocks and push tokens go with the user row.
       beforeDelete: async (user) => {
         await backupDb.delete(backup).where(eq(backup.userId, user.id));
+        await backupDb.delete(sharedSticker).where(eq(sharedSticker.authorId, user.id));
+        await backupDb.delete(sharedPack).where(eq(sharedPack.ownerId, user.id));
+        // Remixes elsewhere keep their image but no longer point at a person who left.
+        await backupDb
+          .update(sharedSticker)
+          .set({ remixOfAuthorId: null })
+          .where(eq(sharedSticker.remixOfAuthorId, user.id));
       },
     },
   },

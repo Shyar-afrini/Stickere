@@ -97,7 +97,11 @@ type NewStickerInput = {
   sourceAssetId?: string;
   /** Encoded sound (`encodeSound`) that plays when the sticker is tapped in WhatsApp. */
   sound?: StickerSoundInput;
+  /** Saved or remixed from a friend's shared pack: who to credit. */
+  credit?: StickerCredit;
 };
+
+export type StickerCredit = { remixOfId: string; handle: string };
 
 /** A sound from `encodeSound`: an Opus file in the cache and its length. It is copied into permanent storage. */
 type StickerSoundInput = { uri: string; durationMs: number };
@@ -137,6 +141,8 @@ export async function createSticker(input: NewStickerInput) {
           isAnimated: image.mimeType === "image/gif",
           soundPath,
           soundDurationMs: input.sound?.durationMs ?? null,
+          remixOfId: input.credit?.remixOfId ?? null,
+          creditHandle: input.credit?.handle ?? null,
           position: (last?.position ?? -1) + 1,
           ...input.location,
         })
@@ -233,6 +239,11 @@ export async function updateSticker(input: UpdateStickerInput) {
           placeName: input.location?.placeName ?? null,
           locality: input.location?.locality ?? null,
           country: input.location?.country ?? null,
+          // A shared sticker never changes on the server: a new picture, sound or name (or a move to another pack)
+          // is sent again on the next pack update, and the old copy is removed then.
+          ...((input.image || soundChanged || input.packId !== current.packId || input.name.trim() !== current.name) && {
+            sharedId: null,
+          }),
         })
         .where(eq(stickers.id, input.id))
         .run();
@@ -391,4 +402,19 @@ function touchPack(tx: Tx, packId: number) {
     .set({ updatedAt: new Date() })
     .where(eq(packs.id, packId))
     .run();
+}
+
+/** Links a pack to its shared copy on the server, or unlinks it (and its stickers) when sharing stops. */
+export function setPackShared(packId: number, sharedId: string | null) {
+  db.transaction((tx) => {
+    tx.update(packs).set({ sharedId }).where(eq(packs.id, packId)).run();
+    if (sharedId === null) {
+      tx.update(stickers).set({ sharedId: null }).where(eq(stickers.packId, packId)).run();
+    }
+  });
+}
+
+/** Remembers which shared sticker a local sticker was uploaded as. */
+export function setStickerShared(stickerId: number, sharedId: string | null) {
+  db.update(stickers).set({ sharedId }).where(eq(stickers.id, stickerId)).run();
 }

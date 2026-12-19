@@ -15,6 +15,7 @@ import { useMarkInteractive, withObserveRoot } from "@/lib/observe";
 import "@/lib/geofence";
 import { db, enforceForeignKeys } from "@/db";
 import { compactLibrary } from "@/lib/compact-library";
+import { useNotificationLinks } from "@/lib/push";
 import migrations from "../../drizzle/migrations";
 
 const MIN_LOADING_MS = 4000;
@@ -80,6 +81,12 @@ function RootLayout() {
     return <LoadingScreen />;
   }
 
+  return <App />;
+}
+
+/** The app once it is ready; tapped friend notifications open the screen they are about. */
+function App() {
+  useNotificationLinks();
   return (
     <>
       {/* Dark icons on light screens and light icons on dark ones, on both platforms. */}

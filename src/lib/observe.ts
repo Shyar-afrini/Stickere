@@ -32,6 +32,15 @@ type Events = {
   signed_in: { method: "sign_in" | "sign_up" };
   backup_uploaded: { stickers: number };
   backup_restored: { stickers: number };
+  friend_invite_shared: Record<string, never>;
+  friend_request_sent: Record<string, never>;
+  friend_added: { via: "invite" | "request" };
+  pack_shared: { stickers: number; visibility: "friends" | "public"; friendsCanAdd: boolean };
+  pack_link_shared: Record<string, never>;
+  shared_pack_saved: { stickers: number };
+  shared_sticker_added: { remix: boolean };
+  sticker_remix_started: Record<string, never>;
+  daily_prompt_started: Record<string, never>;
 };
 
 export function track<E extends keyof Events>(
