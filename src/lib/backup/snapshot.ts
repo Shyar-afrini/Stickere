@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { db } from "@/db";
 import { packs, stickerTags, stickers, tags } from "@/db/schema";
+import { compactLibrary, resetLibraryCompaction } from "@/lib/compact-library";
 import { syncGeofences } from "@/lib/geofence";
 import { hasPin } from "@/lib/security";
 import { deleteStickerImage } from "@/lib/sticker-storage";
@@ -21,10 +22,16 @@ const ROWS_PER_INSERT = 50;
 
 const imagePaths = () => {
   const paths = new Set<string>();
-  for (const { path } of db.select({ path: stickers.path }).from(stickers).all()) {
+  for (const { path } of db
+    .select({ path: stickers.path })
+    .from(stickers)
+    .all()) {
     paths.add(path);
   }
-  for (const { coverPath } of db.select({ coverPath: packs.coverPath }).from(packs).all()) {
+  for (const { coverPath } of db
+    .select({ coverPath: packs.coverPath })
+    .from(packs)
+    .all()) {
     if (coverPath) paths.add(coverPath);
   }
   return paths;
@@ -34,6 +41,8 @@ export class BackupTooLargeError extends Error {}
 
 /** The library as the bytes of a `.backup` file. */
 export async function createBackupFile() {
+  // Backs up the shrunk images, not full-size originals left from before compaction.
+  await compactLibrary();
   const files: { path: string; data: Uint8Array }[] = [];
   for (const path of imagePaths()) {
     const file = new File(Paths.document, path);
@@ -128,14 +137,17 @@ export async function restoreBackupFile(bytes: Uint8Array) {
           rows.map((row) => ({
             ...row,
             packId:
-              row.packId !== null && packIds.has(row.packId) ? row.packId : null,
+              row.packId !== null && packIds.has(row.packId)
+                ? row.packId
+                : null,
             createdAt: new Date(row.createdAt),
             updatedAt: new Date(row.updatedAt),
           })),
         )
         .run();
     }
-    for (const rows of chunks(manifest.tags)) tx.insert(tags).values(rows).run();
+    for (const rows of chunks(manifest.tags))
+      tx.insert(tags).values(rows).run();
     const links = manifest.stickerTags.filter(
       (row) => stickerIds.has(row.stickerId) && tagIds.has(row.tagId),
     );
@@ -146,8 +158,12 @@ export async function restoreBackupFile(bytes: Uint8Array) {
 
   // Images that belonged to the old library and are not in the backup are no longer referenced.
   const restored = new Set(files.map(({ path }) => path));
-  for (const path of previous) if (!restored.has(path)) deleteStickerImage(path);
+  for (const path of previous)
+    if (!restored.has(path)) deleteStickerImage(path);
 
   void syncGeofences();
+  // An older backup can bring full-size images back.
+  resetLibraryCompaction();
+  void compactLibrary();
   return { packs: manifest.packs.length, stickers: manifest.stickers.length };
 }

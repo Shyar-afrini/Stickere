@@ -97,7 +97,14 @@ type NewStickerInput = {
 };
 
 export async function createSticker(input: NewStickerInput) {
-  const path = await saveStickerImage(input.sourceUri);
+  const saved = await saveStickerImage(input.sourceUri);
+  const { path } = saved;
+  const image = {
+    mimeType: input.mimeType,
+    width: input.width,
+    height: input.height,
+    ...saved.compacted,
+  };
 
   let created: Sticker;
   try {
@@ -115,12 +122,12 @@ export async function createSticker(input: NewStickerInput) {
           packId: input.packId,
           name: input.name.trim(),
           path,
-          mimeType: input.mimeType,
-          width: input.width,
-          height: input.height,
+          mimeType: image.mimeType,
+          width: image.width,
+          height: image.height,
           emojis: input.emojis ?? [],
           story: input.story?.trim() || null,
-          isAnimated: input.mimeType === "image/gif",
+          isAnimated: image.mimeType === "image/gif",
           position: (last?.position ?? -1) + 1,
           ...input.location,
         })
@@ -166,9 +173,11 @@ export async function updateSticker(input: UpdateStickerInput) {
     .get();
   if (!current) throw new Error("This sticker no longer exists.");
 
-  const path = input.image
+  const saved = input.image
     ? await saveStickerImage(input.image.sourceUri)
-    : current.path;
+    : undefined;
+  const path = saved?.path ?? current.path;
+  const image = input.image && { ...input.image, ...saved?.compacted };
 
   try {
     db.transaction((tx) => {
@@ -191,11 +200,11 @@ export async function updateSticker(input: UpdateStickerInput) {
           story: input.story.trim() || null,
           path,
           position,
-          ...(input.image && {
-            mimeType: input.image.mimeType,
-            width: input.image.width,
-            height: input.image.height,
-            isAnimated: input.image.mimeType === "image/gif",
+          ...(image && {
+            mimeType: image.mimeType,
+            width: image.width,
+            height: image.height,
+            isAnimated: image.mimeType === "image/gif",
           }),
           latitude: input.location?.latitude ?? null,
           longitude: input.location?.longitude ?? null,
