@@ -42,3 +42,21 @@ const EXPORTS = "packExports";
 /** How many times a pack was sent to WhatsApp or Telegram from this phone, for the "Show Off" trophy. */
 export const getExportCount = () => Number(Storage.getItemSync(EXPORTS) ?? 0) || 0;
 export const countExport = () => Storage.setItemSync(EXPORTS, String(getExportCount() + 1));
+
+const INVITES = "invitesJoined";
+const WINS = "challengeWins";
+
+/**
+ * How many friends joined with this person's invite, as the server last said: kept on the phone so the frames it
+ * unlocks work offline. It only ever goes up, so a stale value never takes a frame away.
+ */
+export const getInvitesJoined = () => Number(Storage.getItemSync(INVITES) ?? 0) || 0;
+export const setInvitesJoined = (joined: number) => {
+  if (joined > getInvitesJoined()) Storage.setItemSync(INVITES, String(joined));
+};
+
+/** Weekly challenges won, as the server last said, for the "Challenge Winner" trophy. */
+export const getChallengeWins = () => Number(Storage.getItemSync(WINS) ?? 0) || 0;
+export const setChallengeWins = (wins: number) => {
+  if (wins > getChallengeWins()) Storage.setItemSync(WINS, String(wins));
+};

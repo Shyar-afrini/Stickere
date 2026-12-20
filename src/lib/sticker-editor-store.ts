@@ -1,6 +1,7 @@
 export type Tool =
   "cutout" | "write" | "paint" | "sticker" | "eraser" | "frame";
-export type Frame = "none" | "rounded" | "circle";
+/** Heart and star are invite rewards (`lib/social/growth.ts`). */
+export type Frame = "none" | "rounded" | "circle" | "heart" | "star";
 
 type Point = { x: number; y: number };
 

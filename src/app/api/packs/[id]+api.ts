@@ -16,13 +16,15 @@ export async function GET(request: Request, { id }: Record<string, string>) {
   return json({ pack: await detail(pack, user?.id ?? null) });
 }
 
-/** The owner renames it, or changes who sees it and whether friends can add. */
+/** The owner renames it, or changes who sees it, whether friends can add, and whether it is in Discover. */
 export async function PATCH(request: Request, { id }: Record<string, string>) {
   const user = await getRequestUser(request);
   if (!user) return unauthorized();
   const pack = await findPack(id);
   if (!pack || pack.ownerId !== user.id) return notFound();
-  const body = await readJson<{ name: string; visibility: Visibility; friendsCanAdd: boolean }>(request);
+  const body = await readJson<{ name: string; visibility: Visibility; friendsCanAdd: boolean; listed: boolean }>(
+    request,
+  );
   if (!body) return fail("INVALID_REQUEST", 400);
 
   const changes: Partial<typeof sharedPack.$inferInsert> = { updatedAt: new Date() };
@@ -36,6 +38,9 @@ export async function PATCH(request: Request, { id }: Record<string, string>) {
     changes.visibility = body.visibility;
   }
   if (body.friendsCanAdd !== undefined) changes.friendsCanAdd = body.friendsCanAdd === true;
+  if (body.listed !== undefined) changes.listed = body.listed === true;
+  // Discover only lists public packs: going back to friends only takes it out.
+  if ((changes.visibility ?? pack.visibility) === "friends") changes.listed = false;
 
   const [updated] = await backupDb.update(sharedPack).set(changes).where(eq(sharedPack.id, id)).returning();
   return json({ pack: await detail(updated, user.id) });

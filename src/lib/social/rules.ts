@@ -68,7 +68,7 @@ export type Visibility = "friends" | "public";
 
 export type FriendStatus = "friends" | "requested" | "incoming" | "none";
 
-export type ReportKind = "user" | "pack" | "sticker";
+export type ReportKind = "user" | "pack" | "sticker" | "entry";
 export const REPORT_REASONS = [
   "Spam",
   "Nudity or sexual content",
@@ -86,6 +86,11 @@ export type SharedPackSummary = {
   name: string;
   visibility: Visibility;
   friendsCanAdd: boolean;
+  /** Shown in Discover (only while public and the owner's profile is public). */
+  listed: boolean;
+  /** Hidden after reports; only its owner sees it. */
+  hidden: boolean;
+  saveCount: number;
   owner: Person;
   isMine: boolean;
   stickerCount: number;

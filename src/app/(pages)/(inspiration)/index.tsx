@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Check, Flame, Lightbulb, Users } from "lucide-react-native";
+import { Check, Compass, Flame, Lightbulb, Trophy, Users } from "lucide-react-native";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
@@ -19,6 +19,7 @@ import { upcomingPrompts } from "@/lib/daily-prompt";
 import { Haptic } from "@/lib/haptics";
 import { track } from "@/lib/observe";
 import { listSharedPacks } from "@/lib/social/client";
+import { daysUntil, themeFor, weekEnd, weekKey } from "@/lib/social/growth";
 import { useRemote } from "@/hooks/use-remote";
 
 
@@ -150,6 +151,8 @@ export default function InspirationScreen() {
         </Box>
       </Box>
 
+      {ACCOUNTS_ENABLED && <WeeklyChallenge />}
+
       <Box gap="sm">
         <Text variant="footnote" color="secondaryLabel" style={{ marginHorizontal: Spacing.lg }}>
           COMING UP
@@ -181,6 +184,54 @@ export default function InspirationScreen() {
 
       {ACCOUNTS_ENABLED && <FromFriends />}
     </ScrollView>
+  );
+}
+
+/**
+ * This week's challenge theme (worked out on the phone, so it shows offline too) and the way in. Friends see each
+ * other's entries and vote; entering publicly is a choice made when entering.
+ */
+function WeeklyChallenge() {
+  const router = useRouter();
+  const [now] = useState(Date.now);
+  const week = weekKey(new Date(now));
+  const theme = themeFor(week);
+  const daysLeft = daysUntil(weekEnd(week), now);
+  return (
+    <Box bg="secondarySystemGroupedBackground" radius="xl" p="xl" gap="md">
+      <Box row align="center" justify="space-between">
+        <Text variant="footnote" weight="semibold" color="systemPurple">
+          WEEKLY CHALLENGE
+        </Text>
+        <Text variant="footnote" color="secondaryLabel">
+          {daysLeft === 1 ? "Last day" : `${daysLeft} days left`}
+        </Text>
+      </Box>
+      <Box row align="center" gap="md">
+        <Icon icon={Trophy} size={28} color="systemPurple" />
+        <Box flex={1} gap="xs">
+          <Text variant="title3" weight="bold">
+            {theme.title}
+          </Text>
+          <Text variant="subheadline" color="secondaryLabel">
+            {theme.hint}
+          </Text>
+        </Box>
+      </Box>
+      <Box row gap="sm">
+        <Box flex={1}>
+          <Button title="See Entries" variant="tinted" onPress={() => router.push("/(pages)/(packs)/challenge")} />
+        </Box>
+        <Box flex={1}>
+          <Button
+            title="Discover"
+            variant="plain"
+            icon={Compass}
+            onPress={() => router.push("/(pages)/(packs)/discover")}
+          />
+        </Box>
+      </Box>
+    </Box>
   );
 }
 

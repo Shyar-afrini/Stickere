@@ -1,9 +1,10 @@
-import { and, count, eq, or } from "drizzle-orm";
+import { and, count, eq, isNull, or } from "drizzle-orm";
 
 import { block, friendship, profile } from "@/db/auth/social";
 import { authDb } from "@/lib/auth/db";
 import { getRequestUser } from "@/lib/auth/server";
 import { notify } from "@/lib/push/server";
+import { INVITE_REWARDS, INVITE_WINDOW_DAYS } from "@/lib/social/growth";
 import {
   MAX_PENDING_REQUESTS,
   isInviteCode,
@@ -56,6 +57,29 @@ export async function GET(request: Request) {
 }
 
 /**
+ * A new account that joins through someone's invite link counts toward that person's invite rewards. Only once per
+ * account, and only in its first days, so old friends swapping links don't count.
+ */
+async function creditInvite(user: { id: string; createdAt: Date }, inviterId: string) {
+  if (Date.now() - new Date(user.createdAt).getTime() > INVITE_WINDOW_DAYS * 24 * 60 * 60 * 1000) return;
+  const [credited] = await authDb
+    .update(profile)
+    .set({ invitedBy: inviterId })
+    .where(and(eq(profile.userId, user.id), isNull(profile.invitedBy)))
+    .returning({ userId: profile.userId });
+  if (!credited) return;
+  const [{ joined }] = await authDb.select({ joined: count() }).from(profile).where(eq(profile.invitedBy, inviterId));
+  const reward = INVITE_REWARDS.find((item) => item.joins === joined);
+  if (reward) {
+    await notify([inviterId], {
+      title: "Invite reward unlocked",
+      body: `${joined === 1 ? "A friend" : `${joined} friends`} joined with your invite. You unlocked the ${reward.label}!`,
+      url: "/friends",
+    });
+  }
+}
+
+/**
  * Adds a friend. `{ handle }` sends a request (or accepts theirs, if they asked first). `{ code }` comes from an
  * invite link the other person shared, so it makes the friendship straight away.
  */
@@ -80,6 +104,8 @@ export async function POST(request: Request) {
   // Someone who blocked you, or whom you blocked, can't be found: the same answer as a handle nobody has.
   if (!target || (await isBlocked(user.id, target.userId))) return notFound();
   if (target.userId === user.id) return fail("SELF", 400);
+
+  if (byCode) await creditInvite(user, target.userId);
 
   const [existing] = await authDb.select().from(friendship).where(pairWhere(user.id, target.userId));
   const status = (value: FriendStatus) => json({ status: value });

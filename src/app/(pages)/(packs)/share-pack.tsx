@@ -53,6 +53,7 @@ function SharePack() {
   const shared = useRemote(loadShared);
   const [friendsCanAdd, setFriendsCanAdd] = useState<boolean | null>(null);
   const [isPublic, setIsPublic] = useState<boolean | null>(null);
+  const [listed, setListed] = useState<boolean | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [stopping, setStopping] = useState(false);
 
@@ -75,6 +76,8 @@ function SharePack() {
   // The switches start from the shared copy's settings; friends only and closed to additions for a new share.
   const canAdd = friendsCanAdd ?? current?.friendsCanAdd ?? false;
   const publicLink = isPublic ?? current?.visibility === "public";
+  // Discover is only for public packs; turning the link off takes it out.
+  const inDiscover = publicLink && (listed ?? current?.listed ?? false);
   const tooMany = stickers.length > MAX_SHARED_STICKERS;
   const isShared = Boolean(sharedId && current);
 
@@ -85,7 +88,7 @@ function SharePack() {
       publishPack(
         pack,
         stickers,
-        { visibility: publicLink ? "public" : "friends", friendsCanAdd: canAdd },
+        { visibility: publicLink ? "public" : "friends", friendsCanAdd: canAdd, listed: inDiscover },
         (done, total) => setProgress({ done, total }),
       ),
     );
@@ -96,6 +99,7 @@ function SharePack() {
       stickers: out.stickerCount,
       visibility: out.visibility,
       friendsCanAdd: out.friendsCanAdd,
+      listed: out.listed,
     });
     showToast(isShared ? "Shared Pack Updated" : "Shared with Friends", "Send them the link so they can open it.");
   };
@@ -142,9 +146,11 @@ function SharePack() {
 
         <ListSection
           footer={
-            publicLink
-              ? "Anyone with the link can see this pack. Only your friends can add stickers."
-              : "Only your friends can see this pack."
+            inDiscover
+              ? "Anyone can find this pack in Discover once your creator page is public (Friends › Public Creator Page)."
+              : publicLink
+                ? "Anyone with the link can see this pack. Only your friends can add stickers."
+                : "Only your friends can see this pack."
           }
         >
           <ListRow
@@ -155,6 +161,12 @@ function SharePack() {
             label="Anyone with the Link"
             trailing={<Toggle value={publicLink} onValueChange={setIsPublic} disabled={busy} />}
           />
+          {publicLink && (
+            <ListRow
+              label="Show in Discover"
+              trailing={<Toggle value={inDiscover} onValueChange={setListed} disabled={busy} />}
+            />
+          )}
         </ListSection>
 
         {pack.isLocked ? (

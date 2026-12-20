@@ -4,12 +4,13 @@ import { report } from "@/db/auth/social";
 import { authDb } from "@/lib/auth/db";
 import { getRequestUser } from "@/lib/auth/server";
 import { MAX_REPORT_REASON, MAX_REPORTS_PER_DAY, type ReportKind } from "@/lib/social/rules";
+import { hideIfReported } from "@/lib/social/moderation";
 import { fail, json, readJson, unauthorized } from "@/lib/social/server";
 
-const KINDS: ReportKind[] = ["user", "pack", "sticker"];
+const KINDS: ReportKind[] = ["user", "pack", "sticker", "entry"];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Reports a person, a shared pack or a sticker for review. */
+/** Reports a person, a shared pack, a sticker or a challenge entry for review. Enough reports hide a pack or entry. */
 export async function POST(request: Request) {
   const user = await getRequestUser(request);
   if (!user) return unauthorized();
@@ -34,5 +35,6 @@ export async function POST(request: Request) {
     targetId,
     reason: reason.slice(0, MAX_REPORT_REASON),
   });
+  await hideIfReported(kind, targetId);
   return json({ ok: true }, 201);
 }

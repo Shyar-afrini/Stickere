@@ -30,6 +30,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
+import { framePath, isShapedFrame } from "@/lib/frame-shapes";
 import { Spinner, Text } from "@/components/ui";
 import { useTheme } from "@/hooks/use-theme";
 import type {
@@ -71,7 +72,7 @@ export function baseRect(
   return { x: (side - width) / 2, y: (side - height) / 2, width, height };
 }
 
-/** The part of the canvas that becomes the sticker: the photo, or its inscribed square for a circle frame. */
+/** The part of the canvas that becomes the sticker: the photo, or its inscribed square for a round or shaped frame. */
 export function exportRect(side: number, state: EditorState): Frame {
   const base = baseRect(side, state);
   if (state.outline && state.frame === "none") {
@@ -82,7 +83,7 @@ export function exportRect(side: number, state: EditorState): Frame {
       height: base.height + state.outlineWidth * 2,
     };
   }
-  if (state.frame !== "circle") return base;
+  if (state.frame === "none" || state.frame === "rounded") return base;
   const size = Math.min(base.width, base.height);
   return {
     x: base.x + (base.width - size) / 2,
@@ -398,6 +399,9 @@ export function StickerCanvas({ store, side, canvasRef }: Props) {
   const clip = useMemo(() => {
     if (state.frame === "none") return undefined;
     const area = exportRect(side, state);
+    if (isShapedFrame(state.frame)) {
+      return Skia.Path.MakeFromSVGString(framePath(state.frame, area)) ?? undefined;
+    }
     const radius =
       state.frame === "circle"
         ? area.width / 2

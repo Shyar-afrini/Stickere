@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { db } from "@/db";
 import { packs, stickers } from "@/db/schema";
 import { promptFor } from "@/lib/daily-prompt";
-import { getExportCount } from "@/lib/settings";
+import { getChallengeWins, getExportCount, getInvitesJoined } from "@/lib/settings";
 import { dayKey, recentDays, streakFrom } from "@/lib/streak";
 import { trophyProgress, type TrophyStats } from "@/lib/trophies";
 
@@ -47,6 +47,8 @@ export function useActivity(now = new Date()) {
       animated: rows.filter((row) => row.isAnimated).length,
       sounds: rows.filter((row) => row.soundPath).length,
       exports: getExportCount(),
+      challengeWins: getChallengeWins(),
+      invitesJoined: getInvitesJoined(),
       sharedPacks: packRows.data.filter((row) => row.sharedId).length,
       remixes: rows.filter((row) => row.creditHandle).length,
       nightOwl: rows.some((row) => row.createdAt.getHours() < 5),

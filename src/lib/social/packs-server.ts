@@ -12,10 +12,12 @@ export type PackRow = typeof sharedPack.$inferSelect;
 
 /**
  * Whether `viewerId` (null when signed out) may see the pack: its owner, the owner's friends, or for a public pack
- * anyone with the link. Blocks win over everything.
+ * anyone with the link. Blocks, and hiding after reports, win over everything.
  */
 export async function canView(pack: PackRow, viewerId: string | null) {
   if (viewerId === pack.ownerId) return true;
+  // Hidden after reports: only the owner sees it until it is reviewed.
+  if (pack.hidden) return false;
   if (viewerId && (await isBlocked(viewerId, pack.ownerId))) return false;
   if (pack.visibility === "public") return true;
   return viewerId !== null && (await areFriends(viewerId, pack.ownerId));
@@ -39,10 +41,17 @@ export async function packsFor(userId: string): Promise<SharedPackSummary[]> {
     .select()
     .from(sharedPack)
     .where(inArray(sharedPack.ownerId, [userId, ...friends]));
-  return summarize(packs, userId);
+  return summarize(
+    packs.filter((pack) => pack.ownerId === userId || !pack.hidden),
+    userId,
+  );
 }
 
-export async function summarize(packs: PackRow[], viewerId: string | null): Promise<SharedPackSummary[]> {
+export async function summarize(
+  packs: PackRow[],
+  viewerId: string | null,
+  { sort = true }: { sort?: boolean } = {},
+): Promise<SharedPackSummary[]> {
   if (packs.length === 0) return [];
   const ids = packs.map((pack) => pack.id);
   const counts = await backupDb
@@ -59,19 +68,21 @@ export async function summarize(packs: PackRow[], viewerId: string | null): Prom
   const countOf = new Map(counts.map((row) => [row.packId, row.stickers]));
   const coverOf = new Map(firsts.map((row) => [row.packId, row.id]));
 
-  return packs
-    .map((pack) => ({
-      id: pack.id,
-      name: pack.name,
-      visibility: pack.visibility,
-      friendsCanAdd: pack.friendsCanAdd,
-      owner: owners.get(pack.ownerId) ?? { id: pack.ownerId, name: "Someone", handle: "" },
-      isMine: pack.ownerId === viewerId,
-      stickerCount: countOf.get(pack.id) ?? 0,
-      coverStickerId: coverOf.get(pack.id) ?? null,
-      updatedAt: pack.updatedAt.toISOString(),
-    }))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const summaries = packs.map((pack) => ({
+    id: pack.id,
+    name: pack.name,
+    visibility: pack.visibility,
+    friendsCanAdd: pack.friendsCanAdd,
+    listed: pack.listed,
+    hidden: pack.hidden,
+    saveCount: pack.saveCount,
+    owner: owners.get(pack.ownerId) ?? { id: pack.ownerId, name: "Someone", handle: "" },
+    isMine: pack.ownerId === viewerId,
+    stickerCount: countOf.get(pack.id) ?? 0,
+    coverStickerId: coverOf.get(pack.id) ?? null,
+    updatedAt: pack.updatedAt.toISOString(),
+  }));
+  return sort ? summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : summaries;
 }
 
 const stickerColumns = {

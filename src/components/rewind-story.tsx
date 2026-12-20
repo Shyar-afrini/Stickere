@@ -1,7 +1,8 @@
+import * as Sharing from "expo-sharing";
 import { useRouter } from "expo-router";
-import { X } from "lucide-react-native";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { Share as ShareIcon, X } from "lucide-react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { StyleSheet, useWindowDimensions, type View } from "react-native";
 import Animated, {
   Easing,
   FadeInDown,
@@ -16,14 +17,17 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { captureRef } from "react-native-view-shot";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { RewindCard } from "@/components/rewind-card";
 import { Stamp, StampMark } from "@/components/stamp";
-import { Box, Chip, Icon, Pressable, Text } from "@/components/ui";
+import { Box, Button, Chip, Icon, Pressable, Text, showToast } from "@/components/ui";
 import { Duration, Stagger } from "@/constants/motion";
 import { Spacing, type ThemeColor } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 import { Haptic } from "@/lib/haptics";
+import { track } from "@/lib/observe";
 import type { Sticker } from "@/db/schema";
 import type { Rewind } from "@/lib/rewind";
 
@@ -191,7 +195,7 @@ const Note = ({ children }: { children: string }) => (
   </Text>
 );
 
-function buildSlides(rewind: Rewind): Slide[] {
+function buildSlides(rewind: Rewind, card: ReactNode): Slide[] {
   const {
     total,
     packCount,
@@ -421,6 +425,9 @@ function buildSlides(rewind: Rewind): Slide[] {
         <Reveal order={2}>
           <Note>{`Here’s to more stickers in ${rewind.year + 1}.`}</Note>
         </Reveal>
+        <Reveal order={3}>
+          {card}
+        </Reveal>
       </>
     ),
   });
@@ -465,8 +472,10 @@ export function RewindStory({ rewind }: { rewind: Rewind }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const reduceMotion = useReducedMotion();
-  const slides = buildSlides(rewind);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const slides = buildSlides(rewind, <RewindCard rewind={rewind} ref={cardRef} />);
   const [index, setIndex] = useState(0);
+  const [sharing, setSharing] = useState(false);
   const progress = useSharedValue(0);
 
   const close = () => router.back();
@@ -516,6 +525,24 @@ export function RewindStory({ rewind }: { rewind: Rewind }) {
   const release = () => play(progress.get());
 
   const slide = slides[index];
+  const isLast = index === slides.length - 1;
+
+  /** Shares the year card as a picture. The story waits on this slide while the share sheet is open. */
+  const shareCard = async () => {
+    if (sharing || !cardRef.current) return;
+    hold();
+    setSharing(true);
+    Haptic.tap();
+    try {
+      const uri = await captureRef(cardRef.current, { format: "png", quality: 1 });
+      await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: `My ${rewind.year} in Stickers` });
+      track("rewind_shared");
+    } catch {
+      showToast("Couldn’t Share", "Please try again.");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   return (
     <Box flex={1} style={{ backgroundColor: theme[slide.background] }}>
@@ -591,6 +618,21 @@ export function RewindStory({ rewind }: { rewind: Rewind }) {
           </Pressable>
         </Box>
       </Box>
+      {isLast && (
+        <Box
+          pointerEvents="box-none"
+          style={{
+            position: "absolute",
+            left: Spacing.xxl,
+            right: Spacing.xxl,
+            bottom: insets.bottom + Spacing.lg,
+          }}
+        >
+          <Animated.View entering={FadeInDown.duration(Duration.slow).delay(Stagger * 3).reduceMotion(ReduceMotion.System)}>
+            <Button title="Share My Rewind" icon={ShareIcon} loading={sharing} onPress={shareCard} />
+          </Animated.View>
+        </Box>
+      )}
     </Box>
   );
 }
