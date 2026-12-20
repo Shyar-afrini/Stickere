@@ -25,18 +25,10 @@ import * as dropRoute from "@/app/api/drops/[id]+api";
 import * as collectRoute from "@/app/api/drops/[id]/collect+api";
 import * as dropImageRoute from "@/app/api/drops/[id]/image+api";
 import * as creatorLink from "@/app/c/[handle]+api";
-import {
-  HIDE_AFTER_REPORTS,
-  MAX_ACTIVE_DROPS,
-  previousWeek,
-  weekKey,
-  type ChallengeState,
-} from "@/lib/social/growth";
+import { HIDE_AFTER_REPORTS, MAX_ACTIVE_DROPS, previousWeek, weekKey, type ChallengeState } from "@/lib/social/growth";
 import type { SharedPackDetail, SharedPackSummary } from "@/lib/social/rules";
 
-jest.mock("@/lib/auth/server", () =>
-  jest.requireActual("./helpers").authMock(),
-);
+jest.mock("@/lib/auth/server", () => jest.requireActual("./helpers").authMock());
 jest.mock("@/lib/auth/db", () => {
   const { client, db } = jest.requireActual("./helpers").memoryDb();
   return { client, authDb: db };
@@ -85,24 +77,18 @@ beforeEach(async () => {
 // --- helpers -------------------------------------------------------------------------------------------------
 
 const call = async (
-  handler: (
-    request: Request,
-    params: Record<string, string>,
-  ) => Promise<Response> | Response,
+  handler: (request: Request, params: Record<string, string>) => Promise<Response> | Response,
   request: Request,
   params: Record<string, string> = {},
 ) => {
   const response = await handler(request, params);
   const type = response.headers.get("content-type") ?? "";
-  const body = type.includes("json")
-    ? await response.json()
-    : await response.text();
+  const body = type.includes("json") ? await response.json() : await response.text();
   return { status: response.status, body };
 };
 
 const profileOf = async (user: string) =>
-  (await call(profileRoute.GET, jsonRequest("/api/profile", "GET", user))).body
-    .profile as {
+  (await call(profileRoute.GET, jsonRequest("/api/profile", "GET", user))).body.profile as {
     handle: string;
     inviteCode: string;
   };
@@ -110,11 +96,7 @@ const profileOf = async (user: string) =>
 const addByCode = (user: string, code: string) =>
   call(friendsRoute.POST, jsonRequest("/api/friends", "POST", user, { code }));
 const act = (user: string, other: string, action: string) =>
-  call(
-    friendRoute.POST,
-    jsonRequest(`/api/friends/${other}`, "POST", user, { action }),
-    { id: other },
-  );
+  call(friendRoute.POST, jsonRequest(`/api/friends/${other}`, "POST", user, { action }), { id: other });
 
 const befriend = async (a: string, b: string) => {
   const { inviteCode } = await profileOf(b);
@@ -137,54 +119,30 @@ const sticker = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const sharePack = async (
-  user: string,
-  options: Record<string, unknown> = {},
-) => {
-  const out = await call(
-    packsRoute.POST,
-    jsonRequest("/api/packs", "POST", user, { name: "Trip", ...options }),
-  );
+const sharePack = async (user: string, options: Record<string, unknown> = {}) => {
+  const out = await call(packsRoute.POST, jsonRequest("/api/packs", "POST", user, { name: "Trip", ...options }));
   expect(out.status).toBe(201);
   return out.body.pack as SharedPackDetail;
 };
-const addSticker = (
-  user: string,
-  packId: string,
-  body: Record<string, unknown> = sticker(),
-) =>
-  call(
-    stickersRoute.POST,
-    jsonRequest(`/api/packs/${packId}/stickers`, "POST", user, body),
-    { id: packId },
-  );
+const addSticker = (user: string, packId: string, body: Record<string, unknown> = sticker()) =>
+  call(stickersRoute.POST, jsonRequest(`/api/packs/${packId}/stickers`, "POST", user, body), { id: packId });
 const viewPack = (user: string | undefined, packId: string) =>
   call(packRoute.GET, jsonRequest(`/api/packs/${packId}`, "GET", user), {
     id: packId,
   });
 const packsOf = async (user: string) =>
-  (await call(packsRoute.GET, jsonRequest("/api/packs", "GET", user))).body
-    .packs as SharedPackSummary[];
+  (await call(packsRoute.GET, jsonRequest("/api/packs", "GET", user))).body.packs as SharedPackSummary[];
 
-const challenge = async (
-  user: string,
-  scope: "friends" | "everyone" = "friends",
-) => {
-  const out = await call(
-    challengesRoute.GET,
-    jsonRequest(`/api/challenges?scope=${scope}`, "GET", user),
-  );
+const challenge = async (user: string, scope: "friends" | "everyone" = "friends") => {
+  const out = await call(challengesRoute.GET, jsonRequest(`/api/challenges?scope=${scope}`, "GET", user));
   expect(out.status).toBe(200);
   return out.body as ChallengeState;
 };
 const enter = (user: string, extra: Record<string, unknown> = {}) =>
+  call(entriesRoute.POST, jsonRequest("/api/challenges/entries", "POST", user, sticker(extra)));
+const vote = (user: string, id: string, method: "PUT" | "DELETE" = "PUT") =>
   call(
-    entriesRoute.POST,
-    jsonRequest("/api/challenges/entries", "POST", user, sticker(extra)),
-  );
-const vote = (user: string, id: string, method = "PUT") =>
-  call(
-    voteRoute[method as "PUT" | "DELETE"],
+    method === "PUT" ? voteRoute.PUT : voteRoute.DELETE,
     jsonRequest(`/api/challenges/entries/${id}/vote`, method, user),
     { id },
   );
@@ -204,8 +162,7 @@ const creator = (user: string | undefined, handle: string) =>
     handle,
   });
 const discover = async (user: string | undefined) =>
-  (await call(discoverRoute.GET, jsonRequest("/api/discover", "GET", user)))
-    .body.packs as SharedPackSummary[];
+  (await call(discoverRoute.GET, jsonRequest("/api/discover", "GET", user))).body.packs as SharedPackSummary[];
 const save = (user: string, id: string) =>
   call(savesRoute.POST, jsonRequest(`/api/packs/${id}/saves`, "POST", user), {
     id,
@@ -215,41 +172,22 @@ const patchPack = (user: string, id: string, body: Record<string, unknown>) =>
     id,
   });
 const HOME = { latitude: 36.19, longitude: 44.01 };
-const drop = (user: string, at = HOME) =>
-  call(dropsRoute.POST, jsonRequest("/api/drops", "POST", user, sticker(at)));
+const drop = (user: string, at = HOME) => call(dropsRoute.POST, jsonRequest("/api/drops", "POST", user, sticker(at)));
 const dropsOf = async (user: string) =>
-  (await call(dropsRoute.GET, jsonRequest("/api/drops", "GET", user))).body
-    .drops as { id: string; collected: boolean }[];
-const collect = (
-  user: string,
-  id: string,
-  at: { latitude: number; longitude: number },
-) =>
-  call(
-    collectRoute.POST,
-    jsonRequest(`/api/drops/${id}/collect`, "POST", user, at),
-    { id },
-  );
+  (await call(dropsRoute.GET, jsonRequest("/api/drops", "GET", user))).body.drops as {
+    id: string;
+    collected: boolean;
+  }[];
+const collect = (user: string, id: string, at: { latitude: number; longitude: number }) =>
+  call(collectRoute.POST, jsonRequest(`/api/drops/${id}/collect`, "POST", user, at), { id });
 
 // --- weekly challenges ----------------------------------------------------------------------------------------
 
 describe("weekly challenges", () => {
   it("needs a session", async () => {
+    expect((await call(challengesRoute.GET, jsonRequest("/api/challenges", "GET", undefined))).status).toBe(401);
     expect(
-      (
-        await call(
-          challengesRoute.GET,
-          jsonRequest("/api/challenges", "GET", undefined),
-        )
-      ).status,
-    ).toBe(401);
-    expect(
-      (
-        await call(
-          entriesRoute.POST,
-          jsonRequest("/api/challenges/entries", "POST", undefined, sticker()),
-        )
-      ).status,
+      (await call(entriesRoute.POST, jsonRequest("/api/challenges/entries", "POST", undefined, sticker()))).status,
     ).toBe(401);
   });
 
@@ -280,7 +218,8 @@ describe("weekly challenges", () => {
     const first = (await enter("ana")).body.entry;
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(["ben"], expect.objectContaining({ url: "/challenge" }));
-    const second = (await enter("ana", { name: "Better" })).body.entry;
+    expect((await enter("ana", { name: "Better" })).body.replaced).toBe(true);
+    const second = (await challenge("ana")).myEntry!;
     expect(second.id).not.toBe(first.id);
     expect(notify).toHaveBeenCalledTimes(1); // replacing doesn't notify again
     const state = await challenge("ben");
@@ -339,22 +278,14 @@ describe("weekly challenges", () => {
     });
     expect(image.status).toBe(200);
     expect(image.headers.get("content-type")).toBe("image/webp");
-    expect(
-      (await entryImageRoute.GET(jsonRequest("/x", "GET", "cat"), { id }))
-        .status,
-    ).toBe(404);
+    expect((await entryImageRoute.GET(jsonRequest("/x", "GET", "cat"), { id })).status).toBe(404);
   });
 
   it("names last week's winner and counts wins, and closes voting after the week", async () => {
     await befriend("ben", "ana");
     await befriend("cat", "ana");
     const last = previousWeek(weekKey(new Date()));
-    const values = (
-      id: string,
-      author: string,
-      votes: number,
-      minutes: number,
-    ) =>
+    const values = (id: string, author: string, votes: number, minutes: number) =>
       `('${id}', '${last}', '${author}', 'Old', 'image/webp', 1, 1, '\\x00', 'friends', false, ${votes}, now() - interval '${minutes} minutes')`;
     await content.client.exec(
       `INSERT INTO "challengeEntry" (id, week, "authorId", name, "mimeType", width, height, image, visibility, hidden, "voteCount", "createdAt") VALUES ${[
@@ -384,8 +315,7 @@ describe("weekly challenges", () => {
 
   it("doesn't count the same reporter twice", async () => {
     const { id } = (await enter("ana", { visibility: "public" })).body.entry;
-    for (let i = 0; i < HIDE_AFTER_REPORTS; i++)
-      await reportIt("ben", "entry", id);
+    for (let i = 0; i < HIDE_AFTER_REPORTS; i++) await reportIt("ben", "entry", id);
     expect((await challenge("eve", "everyone")).entries).toHaveLength(1);
   });
 
@@ -402,9 +332,7 @@ describe("weekly challenges", () => {
 
 describe("creator pages", () => {
   it("are private until the creator opts in", async () => {
-    const me = (
-      await call(profileRoute.GET, jsonRequest("/api/profile", "GET", "ana"))
-    ).body.profile;
+    const me = (await call(profileRoute.GET, jsonRequest("/api/profile", "GET", "ana"))).body.profile;
     expect(me).toMatchObject({ isPublic: false, bio: "", invitesJoined: 0 });
     expect((await creator("ben", "ana")).status).toBe(404);
     expect((await creator(undefined, "ana")).status).toBe(404);
@@ -417,10 +345,7 @@ describe("creator pages", () => {
   });
 
   it("show a public page to anyone, with only the packs they may open", async () => {
-    expect(
-      (await setProfile("ana", { isPublic: true, bio: " Stickers daily " }))
-        .body.profile,
-    ).toMatchObject({
+    expect((await setProfile("ana", { isPublic: true, bio: " Stickers daily " })).body.profile).toMatchObject({
       isPublic: true,
       bio: "Stickers daily",
     });
@@ -432,9 +357,7 @@ describe("creator pages", () => {
       bio: "Stickers daily",
       person: { handle: "ana" },
     });
-    expect(page.body.packs.map((pack: SharedPackSummary) => pack.name)).toEqual(
-      ["Open"],
-    );
+    expect(page.body.packs.map((pack: SharedPackSummary) => pack.name)).toEqual(["Open"]);
 
     await befriend("ben", "ana");
     expect((await creator("ben", "ana")).body.packs).toHaveLength(2);
@@ -443,12 +366,8 @@ describe("creator pages", () => {
   });
 
   it("check the bio", async () => {
-    expect((await setProfile("ana", { bio: "x".repeat(161) })).status).toBe(
-      400,
-    );
-    expect((await setProfile("ana", { handle: "bad handle" })).status).toBe(
-      400,
-    );
+    expect((await setProfile("ana", { bio: "x".repeat(161) })).status).toBe(400);
+    expect((await setProfile("ana", { handle: "bad handle" })).status).toBe(400);
     expect((await setProfile("ana", {})).status).toBe(200);
   });
 
@@ -458,25 +377,18 @@ describe("creator pages", () => {
     await setProfile("ana", { isPublic: true, bio: "<b>hi</b>" });
     const pack = await sharePack("ana", { visibility: "public" });
     await addSticker("ana", pack.id);
-    const html = await (
-      await creatorLink.GET(request("/c/ana"), { handle: "ana" })
-    ).text();
+    const html = await (await creatorLink.GET(request("/c/ana"), { handle: "ana" })).text();
     expect(html).toContain("Ana (@ana)");
     expect(html).toContain("&#60;b&#62;hi");
     expect(html).toContain(`/api/packs/${pack.id}/stickers/`);
-    expect(
-      (await creatorLink.GET(request("/c/nobody"), { handle: "nobody" }))
-        .status,
-    ).toBe(404);
+    expect((await creatorLink.GET(request("/c/nobody"), { handle: "nobody" })).status).toBe(404);
   });
 });
 
 describe("discover", () => {
   const listedPack = async (user: string, name: string) => {
     const pack = await sharePack(user, { name, visibility: "public" });
-    expect(
-      (await patchPack(user, pack.id, { listed: true })).body.pack.listed,
-    ).toBe(true);
+    expect((await patchPack(user, pack.id, { listed: true })).body.pack.listed).toBe(true);
     return pack;
   };
 
@@ -491,10 +403,7 @@ describe("discover", () => {
     expect((await save("cat", b.id)).body).toEqual({ saveCount: 1 });
     expect((await save("cat", b.id)).body).toEqual({ saveCount: 1 });
     expect((await save("ben", b.id)).body).toEqual({ saveCount: 1 }); // owners don't count
-    expect((await discover(undefined)).map((pack) => pack.id)).toEqual([
-      b.id,
-      a.id,
-    ]);
+    expect((await discover(undefined)).map((pack) => pack.id)).toEqual([b.id, a.id]);
 
     await act("dan", "ben", "block");
     expect((await discover("dan")).map((pack) => pack.id)).toEqual([a.id]);
@@ -514,8 +423,7 @@ describe("discover", () => {
   it("hides a reported pack from everyone but its owner", async () => {
     await setProfile("ana", { isPublic: true });
     const pack = await listedPack("ana", "Reported");
-    for (const user of ["ben", "cat", "dan"].slice(0, HIDE_AFTER_REPORTS))
-      await reportIt(user, "pack", pack.id);
+    for (const user of ["ben", "cat", "dan"].slice(0, HIDE_AFTER_REPORTS)) await reportIt(user, "pack", pack.id);
     expect(await discover(undefined)).toEqual([]);
     expect((await viewPack("eve", pack.id)).status).toBe(404);
     expect((await viewPack("ana", pack.id)).body.pack.hidden).toBe(true);
@@ -527,16 +435,12 @@ describe("discover", () => {
 
 describe("invite rewards", () => {
   const joined = async (user: string) =>
-    (await call(profileRoute.GET, jsonRequest("/api/profile", "GET", user)))
-      .body.profile.invitesJoined as number;
+    (await call(profileRoute.GET, jsonRequest("/api/profile", "GET", user))).body.profile.invitesJoined as number;
 
   it("count new accounts that join with an invite, once each", async () => {
     await befriend("ben", "ana");
     expect(await joined("ana")).toBe(1);
-    expect(notify).toHaveBeenCalledWith(
-      ["ana"],
-      expect.objectContaining({ title: "Invite reward unlocked" }),
-    );
+    expect(notify).toHaveBeenCalledWith(["ana"], expect.objectContaining({ title: "Invite reward unlocked" }));
     // Ben joining someone else afterwards doesn't move the credit.
     await befriend("ben", "cat");
     expect(await joined("cat")).toBe(0);
@@ -560,22 +464,14 @@ describe("sticker drops", () => {
     const out = await drop("ana");
     expect(out.status).toBe(201);
     const id = out.body.drop.id as string;
-    expect(notify).toHaveBeenLastCalledWith(
-      ["ben"],
-      expect.objectContaining({ url: "/map" }),
-    );
+    expect(notify).toHaveBeenLastCalledWith(["ben"], expect.objectContaining({ url: "/map" }));
 
-    expect(await dropsOf("ben")).toEqual([
-      expect.objectContaining({ id, collected: false }),
-    ]);
+    expect(await dropsOf("ben")).toEqual([expect.objectContaining({ id, collected: false })]);
     expect(await dropsOf("cat")).toEqual([]);
     expect((await collect("cat", id, HOME)).status).toBe(404);
 
     // The picture stays closed until collected.
-    expect(
-      (await dropImageRoute.GET(jsonRequest("/x", "GET", "ben"), { id }))
-        .status,
-    ).toBe(404);
+    expect((await dropImageRoute.GET(jsonRequest("/x", "GET", "ben"), { id })).status).toBe(404);
     const far = await collect("ben", id, {
       latitude: HOME.latitude + 0.01,
       longitude: HOME.longitude,
@@ -588,39 +484,25 @@ describe("sticker drops", () => {
     });
     expect(near.status).toBe(200);
     expect(near.body.drop.collected).toBe(true);
-    expect(
-      (await dropImageRoute.GET(jsonRequest("/x", "GET", "ben"), { id }))
-        .status,
-    ).toBe(200);
+    expect((await dropImageRoute.GET(jsonRequest("/x", "GET", "ben"), { id })).status).toBe(200);
     expect((await collect("ana", id, HOME)).status).toBe(400);
   });
 
   it("check the location and the limit", async () => {
-    expect((await drop("ana", { latitude: 91, longitude: 0 })).status).toBe(
-      400,
-    );
-    for (let i = 0; i < MAX_ACTIVE_DROPS; i++)
-      expect((await drop("ana")).status).toBe(201);
+    expect((await drop("ana", { latitude: 91, longitude: 0 })).status).toBe(400);
+    for (let i = 0; i < MAX_ACTIVE_DROPS; i++) expect((await drop("ana")).status).toBe(201);
     expect((await drop("ana")).status).toBe(409);
   });
 
   it("disappear when expired or picked back up", async () => {
     await befriend("ben", "ana");
     const id = (await drop("ana")).body.drop.id as string;
-    expect(
-      (await call(dropRoute.DELETE, jsonRequest("/x", "DELETE", "ben"), { id }))
-        .status,
-    ).toBe(404);
-    expect(
-      (await call(dropRoute.DELETE, jsonRequest("/x", "DELETE", "ana"), { id }))
-        .status,
-    ).toBe(200);
+    expect((await call(dropRoute.DELETE, jsonRequest("/x", "DELETE", "ben"), { id })).status).toBe(404);
+    expect((await call(dropRoute.DELETE, jsonRequest("/x", "DELETE", "ana"), { id })).status).toBe(200);
     expect(await dropsOf("ben")).toEqual([]);
 
     const old = (await drop("ana")).body.drop.id as string;
-    await content.client.exec(
-      `UPDATE "stickerDrop" SET "expiresAt" = now() - interval '1 minute' WHERE id = '${old}'`,
-    );
+    await content.client.exec(`UPDATE "stickerDrop" SET "expiresAt" = now() - interval '1 minute' WHERE id = '${old}'`);
     expect(await dropsOf("ben")).toEqual([]);
     expect((await collect("ben", old, HOME)).status).toBe(404);
   });

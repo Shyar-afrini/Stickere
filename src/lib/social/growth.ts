@@ -27,6 +27,9 @@ export function weekStart(key: string) {
   return new Date(monday + (Number(match[2]) - 1) * 7 * DAY_MS);
 }
 
+/** Whole days until a moment, counting today: "1" on the last day. */
+export const daysUntil = (end: Date, now: number) => Math.max(1, Math.ceil((end.getTime() - now) / DAY_MS));
+
 export const weekEnd = (key: string) => new Date(weekStart(key).getTime() + 7 * DAY_MS);
 export const previousWeek = (key: string) => weekKey(new Date(weekStart(key).getTime() - DAY_MS));
 export const isWeekKey = (key: string) => /^\d{4}-W\d{2}$/.test(key);
@@ -151,6 +154,7 @@ export type DropInfo = {
   latitude: number;
   longitude: number;
   collected: boolean;
+  mimeType: string;
   width: number;
   height: number;
   expiresAt: string;

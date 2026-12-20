@@ -73,6 +73,7 @@ export async function describeDrops(rows: DropListRow[], viewerId: string): Prom
     latitude: row.latitude,
     longitude: row.longitude,
     collected: mine.has(row.id),
+    mimeType: row.mimeType,
     width: row.width,
     height: row.height,
     expiresAt: row.expiresAt.toISOString(),

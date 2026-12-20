@@ -3,11 +3,7 @@ import { asc, count, eq, inArray } from "drizzle-orm";
 import { sharedPack, sharedSticker } from "@/db/backup/schema";
 import { backupDb } from "@/lib/backup/server";
 
-import type {
-  SharedPackDetail,
-  SharedPackSummary,
-  SharedStickerInfo,
-} from "./rules";
+import type { SharedPackDetail, SharedPackSummary, SharedStickerInfo } from "./rules";
 import { areFriends, friendIds, isBlocked, people } from "./server";
 
 /** Server-only: who may see and add to a shared pack, and how packs look in the API. */
@@ -30,18 +26,11 @@ export async function canView(pack: PackRow, viewerId: string | null) {
 export async function canAdd(pack: PackRow, viewerId: string | null) {
   if (!viewerId) return false;
   if (viewerId === pack.ownerId) return true;
-  return (
-    pack.friendsCanAdd &&
-    (await areFriends(viewerId, pack.ownerId)) &&
-    !(await isBlocked(viewerId, pack.ownerId))
-  );
+  return pack.friendsCanAdd && (await areFriends(viewerId, pack.ownerId)) && !(await isBlocked(viewerId, pack.ownerId));
 }
 
 export async function findPack(id: string) {
-  const [pack] = await backupDb
-    .select()
-    .from(sharedPack)
-    .where(eq(sharedPack.id, id));
+  const [pack] = await backupDb.select().from(sharedPack).where(eq(sharedPack.id, id));
   return pack ?? null;
 }
 
@@ -71,17 +60,10 @@ export async function summarize(
     .where(inArray(sharedSticker.packId, ids))
     .groupBy(sharedSticker.packId);
   const firsts = await backupDb
-    .selectDistinctOn([sharedSticker.packId], {
-      packId: sharedSticker.packId,
-      id: sharedSticker.id,
-    })
+    .selectDistinctOn([sharedSticker.packId], { packId: sharedSticker.packId, id: sharedSticker.id })
     .from(sharedSticker)
     .where(inArray(sharedSticker.packId, ids))
-    .orderBy(
-      sharedSticker.packId,
-      asc(sharedSticker.position),
-      asc(sharedSticker.createdAt),
-    );
+    .orderBy(sharedSticker.packId, asc(sharedSticker.position), asc(sharedSticker.createdAt));
   const owners = await people(packs.map((pack) => pack.ownerId));
   const countOf = new Map(counts.map((row) => [row.packId, row.stickers]));
   const coverOf = new Map(firsts.map((row) => [row.packId, row.id]));
@@ -94,19 +76,13 @@ export async function summarize(
     listed: pack.listed,
     hidden: pack.hidden,
     saveCount: pack.saveCount,
-    owner: owners.get(pack.ownerId) ?? {
-      id: pack.ownerId,
-      name: "Someone",
-      handle: "",
-    },
+    owner: owners.get(pack.ownerId) ?? { id: pack.ownerId, name: "Someone", handle: "" },
     isMine: pack.ownerId === viewerId,
     stickerCount: countOf.get(pack.id) ?? 0,
     coverStickerId: coverOf.get(pack.id) ?? null,
     updatedAt: pack.updatedAt.toISOString(),
   }));
-  return sort
-    ? summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    : summaries;
+  return sort ? summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) : summaries;
 }
 
 const stickerColumns = {
@@ -123,10 +99,7 @@ const stickerColumns = {
   createdAt: sharedSticker.createdAt,
 };
 
-export async function detail(
-  pack: PackRow,
-  viewerId: string | null,
-): Promise<SharedPackDetail> {
+export async function detail(pack: PackRow, viewerId: string | null): Promise<SharedPackDetail> {
   const [summary] = await summarize([pack], viewerId);
   const rows = await backupDb
     .select(stickerColumns)
@@ -134,14 +107,9 @@ export async function detail(
     .where(eq(sharedSticker.packId, pack.id))
     .orderBy(asc(sharedSticker.position), asc(sharedSticker.createdAt));
   const known = await people(
-    rows.flatMap((row) =>
-      row.remixOfAuthorId
-        ? [row.authorId, row.remixOfAuthorId]
-        : [row.authorId],
-    ),
+    rows.flatMap((row) => (row.remixOfAuthorId ? [row.authorId, row.remixOfAuthorId] : [row.authorId])),
   );
-  const someone = (id: string) =>
-    known.get(id) ?? { id, name: "Someone", handle: "" };
+  const someone = (id: string) => known.get(id) ?? { id, name: "Someone", handle: "" };
   const stickers: SharedStickerInfo[] = rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -161,8 +129,5 @@ export async function detail(
 /** A short random id for links: 12 characters, letters and digits. */
 export function newShareId() {
   const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from(
-    crypto.getRandomValues(new Uint8Array(12)),
-    (byte) => alphabet[byte % alphabet.length],
-  ).join("");
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => alphabet[byte % alphabet.length]).join("");
 }

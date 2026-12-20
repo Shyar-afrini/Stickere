@@ -6,31 +6,28 @@ import { useAuthCookie } from "@/hooks/use-auth-cookie";
 import { getAuthUrl } from "@/lib/auth/config";
 import { stickerImagePath } from "@/lib/social/rules";
 
+type Look = { style?: StyleProp<ImageStyle>; contentFit?: "contain" | "cover" };
+
 /**
- * A sticker from a shared pack, loaded from the server with the session cookie (friends-only files need it).
- * Cached on disk: a shared sticker never changes, so it loads once.
+ * A picture from the Stickerê server (`path` such as `/api/drops/<id>/image`), loaded with the session cookie since
+ * friends-only files need it. Cached on disk: these pictures never change, so each loads once.
  */
-export function SharedStickerImage({
-  packId,
-  stickerId,
-  style,
-  contentFit = "contain",
-}: {
-  packId: string;
-  stickerId: string;
-  style?: StyleProp<ImageStyle>;
-  contentFit?: "contain" | "cover";
-}) {
+export function RemoteImage({ path, cacheKey, style, contentFit = "contain" }: Look & { path: string; cacheKey: string }) {
   const cookie = useAuthCookie();
   return (
     <Image
-      source={cookie === null ? null : { uri: `${getAuthUrl()}${stickerImagePath(packId, stickerId)}`, headers: { cookie } }}
+      source={cookie === null ? null : { uri: `${getAuthUrl()}${path}`, headers: { cookie } }}
       cachePolicy="disk"
-      recyclingKey={stickerId}
+      recyclingKey={cacheKey}
       contentFit={contentFit}
       transition={Duration.standard}
       style={style}
       accessibilityIgnoresInvertColors
     />
   );
+}
+
+/** A sticker from a shared pack. */
+export function SharedStickerImage({ packId, stickerId, ...look }: Look & { packId: string; stickerId: string }) {
+  return <RemoteImage path={stickerImagePath(packId, stickerId)} cacheKey={stickerId} {...look} />;
 }

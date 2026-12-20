@@ -12,6 +12,8 @@ const none: TrophyStats = {
   remixes: 0,
   nightOwl: false,
   bestStreak: 0,
+  challengeWins: 0,
+  invitesJoined: 0,
 };
 
 const byId = (stats: Partial<TrophyStats>) =>
@@ -48,5 +50,11 @@ describe("trophyProgress", () => {
 
   it("has unique ids", () => {
     expect(new Set(TROPHIES.map((trophy) => trophy.id)).size).toBe(TROPHIES.length);
+  });
+
+  it("counts challenge wins and friends who joined", () => {
+    expect(byId({ challengeWins: 1 }).winner.earned).toBe(true);
+    expect(byId({ invitesJoined: 2 }).ambassador.earned).toBe(false);
+    expect(byId({ invitesJoined: 3 }).ambassador.earned).toBe(true);
   });
 });

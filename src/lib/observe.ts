@@ -35,12 +35,20 @@ type Events = {
   friend_invite_shared: Record<string, never>;
   friend_request_sent: Record<string, never>;
   friend_added: { via: "invite" | "request" };
-  pack_shared: { stickers: number; visibility: "friends" | "public"; friendsCanAdd: boolean };
+  pack_shared: { stickers: number; visibility: "friends" | "public"; friendsCanAdd: boolean; listed: boolean };
   pack_link_shared: Record<string, never>;
   shared_pack_saved: { stickers: number };
   shared_sticker_added: { remix: boolean };
   sticker_remix_started: Record<string, never>;
   daily_prompt_started: Record<string, never>;
+  challenge_entered: { visibility: "friends" | "public"; replaced: boolean };
+  challenge_voted: { voted: boolean };
+  creator_page_public: { isPublic: boolean };
+  creator_link_shared: Record<string, never>;
+  discover_opened: Record<string, never>;
+  drop_left: Record<string, never>;
+  drop_collected: Record<string, never>;
+  rewind_shared: Record<string, never>;
 };
 
 export function track<E extends keyof Events>(

@@ -1,11 +1,11 @@
-import { useRouter } from "expo-router";
-import { Users } from "lucide-react-native";
+import { Stack, useRouter } from "expo-router";
+import { Compass, Users } from "lucide-react-native";
 import { RefreshControl } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { SharedPackRow } from "@/components/shared-pack-row";
 import { SignedInGate } from "@/components/signed-in-gate";
-import { Box, Button, EmptyState, Screen, ScrollView, Spinner, Text } from "@/components/ui";
+import { Box, Button, EmptyState, HeaderButton, Screen, ScrollView, Spinner, Text } from "@/components/ui";
 import { Duration, Stagger } from "@/constants/motion";
 import { Spacing } from "@/constants/theme";
 import { useHeaderInset } from "@/hooks/use-header-inset";
@@ -14,12 +14,26 @@ import { useTabBarInset } from "@/hooks/use-tab-bar-inset";
 import { listSharedPacks } from "@/lib/social/client";
 import type { SharedPackSummary } from "@/lib/social/rules";
 
-/** Packs friends shared, then the ones you shared. */
+/** Packs friends shared, then the ones you shared. Discover (public packs) is one tap away in the header. */
 export default function SharedPacksScreen() {
+  const router = useRouter();
   return (
-    <SignedInGate reason="Sign in to see the packs your friends share with you.">
-      <SharedPacks />
-    </SignedInGate>
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderButton
+              icon={Compass}
+              accessibilityLabel="Discover"
+              onPress={() => router.push("/(pages)/(packs)/discover")}
+            />
+          ),
+        }}
+      />
+      <SignedInGate reason="Sign in to see the packs your friends share with you.">
+        <SharedPacks />
+      </SignedInGate>
+    </>
   );
 }
 

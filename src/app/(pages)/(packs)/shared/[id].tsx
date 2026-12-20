@@ -12,6 +12,7 @@ import {
   Trash2,
   Wand2,
   PackageX,
+  UserRound,
 } from "lucide-react-native";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, Share, useWindowDimensions } from "react-native";
@@ -58,6 +59,7 @@ import {
 } from "@/lib/social/client";
 import { withFeedback } from "@/lib/social/errors";
 import { REPORT_REASONS, stickerSoundPath, type SharedStickerInfo } from "@/lib/social/rules";
+import { recordSave } from "@/lib/social/growth-client";
 import { saveSharedPack } from "@/lib/social/save";
 
 const COLUMNS = 3;
@@ -134,6 +136,7 @@ function SharedPack() {
     setLoadingOverlay(false);
     if (localId === undefined) return;
     track("shared_pack_saved", { stickers: pack.stickers.length });
+    if (!pack.isMine) void recordSave(pack.id);
     showToast("Saved to Your Packs", "You can add it to WhatsApp from there.");
     router.push({ pathname: "/(pages)/(packs)/[id]", params: { id: localId } });
   };
@@ -222,6 +225,17 @@ function SharedPack() {
         ]
       : []),
     ...(!pack.isMine
+      ? [
+          {
+            key: "creator",
+            label: `More from @${pack.owner.handle}`,
+            icon: UserRound,
+            onPress: () =>
+              router.push({ pathname: "/(pages)/(packs)/creator/[handle]", params: { handle: pack.owner.handle } }),
+          },
+        ]
+      : []),
+    ...(!pack.isMine
       ? [{ key: "report", label: "Report Pack", icon: Flag, destructive: true, items: reportItems("pack", pack.id) }]
       : []),
   ];
@@ -287,6 +301,11 @@ function SharedPack() {
             {pack.isMine ? "Shared by you" : `Shared by ${pack.owner.name} (@${pack.owner.handle})`} ·{" "}
             {pack.visibility === "public" ? "Anyone with the link" : "Friends only"}
           </Text>
+          {pack.hidden && (
+            <Text variant="footnote" color="systemRed">
+              Hidden after reports. Only you can see it until it’s reviewed.
+            </Text>
+          )}
           {pack.canAdd && !pack.isMine && (
             <Text variant="footnote" color="secondaryLabel">
               Your friend lets you add stickers to this pack.

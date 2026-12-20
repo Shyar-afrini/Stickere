@@ -4,11 +4,13 @@ import {
   Film,
   Flame,
   Globe,
+  Heart,
   Images,
   Layers,
   Moon,
   Share2,
   Sparkles,
+  Trophy as TrophyIcon,
   Users,
   Wand2,
   type LucideIcon,
@@ -32,6 +34,10 @@ export type TrophyStats = {
   /** A sticker made between midnight and 5 AM. */
   nightOwl: boolean;
   bestStreak: number;
+  /** Weekly challenges won among friends (as the server last said). */
+  challengeWins: number;
+  /** Friends who joined with this person's invite (as the server last said). */
+  invitesJoined: number;
 };
 
 export type Trophy = {
@@ -57,6 +63,8 @@ export const TROPHIES: Trophy[] = [
   { id: "remixer", title: "Remixer", icon: Wand2, goal: 1, hint: "Remix a friend’s sticker", value: (s) => s.remixes },
   { id: "owl", title: "Night Owl", icon: Moon, goal: 1, hint: "Make one after midnight", value: (s) => (s.nightOwl ? 1 : 0) },
   { id: "streak", title: "On Fire", icon: Flame, goal: 7, hint: "7-day streak", value: (s) => s.bestStreak },
+  { id: "winner", title: "Challenge Winner", icon: TrophyIcon, goal: 1, hint: "Win a weekly challenge", value: (s) => s.challengeWins },
+  { id: "ambassador", title: "Ambassador", icon: Heart, goal: 3, hint: "Invite 3 friends", value: (s) => s.invitesJoined },
 ];
 
 export type TrophyProgress = {

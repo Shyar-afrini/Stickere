@@ -41,6 +41,7 @@ export function SharedPackRow({ pack }: { pack: SharedPackSummary }) {
           <Text variant="subheadline" color="secondaryLabel" numberOfLines={1}>
             {by} · {pack.stickerCount} sticker{pack.stickerCount === 1 ? "" : "s"}
             {pack.friendsCanAdd ? " · Open to friends" : ""}
+            {pack.saveCount > 0 ? ` · ${pack.saveCount} save${pack.saveCount === 1 ? "" : "s"}` : ""}
           </Text>
         </Box>
       </Box>

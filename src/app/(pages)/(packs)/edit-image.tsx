@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import {
   Eraser,
   Frame as FrameIcon,
+  Lock,
   Minus,
   Paintbrush,
   Plus,
@@ -53,11 +54,14 @@ import { stickers } from "@/db/schema";
 import { useHeaderInset } from "@/hooks/use-header-inset";
 import { useTheme } from "@/hooks/use-theme";
 import { getDraft, saveDraft } from "@/lib/drafts";
+import { Haptic } from "@/lib/haptics";
 import {
   StickerEditorStore,
   type Frame,
   type Tool,
 } from "@/lib/sticker-editor-store";
+import { getInvitesJoined } from "@/lib/settings";
+import { INVITE_REWARDS } from "@/lib/social/growth";
 import { getStickerUri } from "@/lib/sticker-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { makeSticker } from "../../../../modules/sticker-kit";
@@ -97,10 +101,16 @@ const EMOJIS = [
   "🚀",
   "👑",
 ];
-const FRAMES: { key: Frame; label: string }[] = [
+/** Heart and star unlock when friends join with the user's invite (`joins` of them). */
+const FRAMES: { key: Frame; label: string; joins?: number }[] = [
   { key: "none", label: "None" },
   { key: "rounded", label: "Rounded" },
   { key: "circle", label: "Circle" },
+  ...INVITE_REWARDS.map((reward) => ({
+    key: reward.frame,
+    label: reward.frame === "heart" ? "Heart" : "Star",
+    joins: reward.joins,
+  })),
 ];
 const TOOLS: { key: Tool; label: string; icon: LucideIcon }[] = [
   { key: "cutout", label: "Cut Out", icon: Scissors },
@@ -221,6 +231,8 @@ function EditImageContent() {
     () => new StickerEditorStore(original, draft?.editor),
   );
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  // Invite rewards, as last seen on the server (kept on the phone so the frames work offline).
+  const [invitesJoined] = useState(getInvitesJoined);
   const canvasRef = useCanvasRef();
   const [side, setSide] = useState(0);
   const [text, setText] = useState("");
@@ -730,29 +742,45 @@ function EditImageContent() {
         )}
 
         {!focused && tool === "frame" && (
-          <HStack gap="md" justify="center">
-            {FRAMES.map((frame) => (
-              <Pressable
-                key={frame.key}
-                onPress={() => store.set({ frame: frame.key })}
-              >
-                <Box
-                  px="xl"
-                  py="sm"
-                  radius="full"
-                  bg={
-                    state.frame === frame.key
-                      ? "systemBlue"
-                      : "secondarySystemGroupedBackground"
-                  }
+          <HScroll gap="sm">
+            {FRAMES.map((frame) => {
+              const locked = frame.joins !== undefined && invitesJoined < frame.joins;
+              const active = state.frame === frame.key;
+              return (
+                <Pressable
+                  key={frame.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={locked ? `${frame.label}, locked` : frame.label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    if (locked) {
+                      const more = frame.joins! - invitesJoined;
+                      showToast(
+                        `${frame.label} Frame Is Locked`,
+                        `Invite ${more} more friend${more === 1 ? "" : "s"} to Stickerê to unlock it (Friends › Invite Friends).`,
+                      );
+                      return;
+                    }
+                    Haptic.selection();
+                    store.set({ frame: frame.key });
+                  }}
                 >
-                  <Text color={state.frame === frame.key ? "onTint" : "label"}>
-                    {frame.label}
-                  </Text>
-                </Box>
-              </Pressable>
-            ))}
-          </HStack>
+                  <Box
+                    row
+                    align="center"
+                    gap="xs"
+                    px="xl"
+                    py="sm"
+                    radius="full"
+                    bg={active ? "systemBlue" : "secondarySystemGroupedBackground"}
+                  >
+                    {locked && <Icon icon={Lock} size={14} color="secondaryLabel" />}
+                    <Text color={active ? "onTint" : locked ? "secondaryLabel" : "label"}>{frame.label}</Text>
+                  </Box>
+                </Pressable>
+              );
+            })}
+          </HScroll>
         )}
 
         {!focused && (

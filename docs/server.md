@@ -13,7 +13,10 @@ production they run as one Node service on Railway, next to the two Postgres dat
 | `/api/profile`, `/api/friends`, `/api/friends/[id]` | Friends: a @handle and invite code per person, requests, accept, remove, block, unblock. Stored in the Auth database (`src/db/auth/social.ts`) |
 | `/api/packs`, `/api/packs/[id]`, `/api/packs/[id]/stickers` | Shared packs: friends only by default, optionally anyone with the link, optionally open to friends' stickers. Stickers (image and sound bytes) live in the Backups database |
 | `/api/reports`, `/api/push-token` | Reports for review (`report` table, status `open`), and the Expo push tokens friend notifications go to |
-| `/p/<id>`, `/f/<code>` | The web pages a pack link or an invite link opens without the app: an "Open in Stickerê" button and the store buttons. A friends-only pack shows nothing of its contents here |
+| `/api/challenges`, `/api/challenges/entries/...` | Weekly challenges: the ISO week's theme, one entry per person a week (friends see it; "Show to Everyone" adds it to the public view), one vote per person, last week's winner |
+| `/api/creators/[handle]`, `/api/discover`, `/api/packs/[id]/saves` | Creator pages (private to friends until the person makes theirs public), Discover (listed public packs of public creators, most saved first) and save counts |
+| `/api/drops`, `/api/drops/[id]/...` | Stickers left on the map for friends; collected within 150 m, gone after 30 days |
+| `/p/<id>`, `/f/<code>`, `/c/<handle>` | The web pages a pack link or an invite link opens without the app: an "Open in Stickerê" button and the store buttons. A friends-only pack (or a private creator) shows nothing here |
 | `railway.json` | Tells Railway to build, migrate before each deploy, start, and health-check `/health` |
 
 ## Deploy on Railway
@@ -58,3 +61,21 @@ without a session, and a file that is not a `.backup` is refused with 400.
 - Links people send use the API domain (`https://api-production-cc4feafe.up.railway.app/p/<id>`). They open a web
   page that hands over to the app through `stickere://`. Universal links / App Links (opening the app straight from
   the https link) need a custom domain with `apple-app-site-association` and `assetlinks.json`; not set up yet.
+
+## Growth (phase 4)
+
+- Migrations: `drizzle/auth/0004_growth.sql` (profile `isPublic`, `bio`, `invitedBy`; report kind `entry`) and
+  `drizzle/backup/0002_growth.sql` (challengeEntry, challengeVote, packSave, stickerDrop, dropCollect; sharedPack
+  `listed`, `hidden`, `saveCount`). The pre-deploy step applies both.
+- Everything public is opt-in: creator pages start private, Discover needs both a public profile and "Show in
+  Discover" on a public pack, and challenge entries are friends-only unless "Show to Everyone" is on. Drops are
+  friends-only, always.
+- Auto-hide: reports from 3 different people hide a shared pack or a challenge entry from everyone but its owner
+  (`hidden = true`). To restore one after review, set `hidden` back to `false` in the Backups database and close its
+  reports (`status = 'closed'`) in the Auth database.
+- Invite rewards count accounts under 7 days old that add a friend with that friend's invite code (`profile.invitedBy`).
+  1 join unlocks the Heart frame, 3 the Star frame. The app keeps the count on the phone so the frames work offline.
+- Challenge themes rotate weekly from `CHALLENGE_THEMES` in `src/lib/social/growth.ts` (weeks run Monday to Sunday
+  in UTC). There is no scheduled job: last week's winner is worked out when someone opens the challenge.
+- Deleting an account also removes its entries, votes (recounting the entries they were on), saves, drops and
+  collections.

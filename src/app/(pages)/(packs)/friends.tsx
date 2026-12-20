@@ -1,4 +1,5 @@
-import { Ban, Flag, UserMinus } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import { Ban, Flag, UserMinus, UserRound } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { RefreshControl, Share } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
@@ -15,6 +16,7 @@ import {
   Spinner,
   Text,
   TextField,
+  Toggle,
   showToast,
   type MenuItem,
 } from "@/components/ui";
@@ -34,8 +36,11 @@ import {
   listFriends,
   report,
   setHandle,
+  updateProfile,
   type FriendAction,
 } from "@/lib/social/client";
+import { INVITE_REWARDS, MAX_BIO, nextReward } from "@/lib/social/growth";
+import { setInvitesJoined } from "@/lib/settings";
 import { withFeedback } from "@/lib/social/errors";
 import { REPORT_REASONS, isValidHandle, normalizeHandle, type Person } from "@/lib/social/rules";
 
@@ -60,6 +65,7 @@ export default function FriendsScreen() {
 }
 
 function Friends() {
+  const router = useRouter();
   const headerInset = useHeaderInset();
   const tabInset = useTabBarInset();
   const { data, setData, error, loading, refreshing, refresh, reload } = useRemote(load);
@@ -67,11 +73,17 @@ function Friends() {
   const [editingHandle, setEditingHandle] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [selected, setSelected] = useState<Person | null>(null);
+  const [bio, setBio] = useState<string | null>(null);
 
   // Friend requests are worth a notification: ask here, where it's clear why.
   useEffect(() => {
     void registerForFriendNotifications();
   }, []);
+
+  // Invite rewards unlock editor frames, which must work offline: keep the count on the phone.
+  useEffect(() => {
+    if (data) setInvitesJoined(data.profile.invitesJoined);
+  }, [data]);
 
   if (loading) {
     return (
@@ -135,6 +147,20 @@ function Friends() {
     setHandleInput("");
   };
 
+  const saveProfile = async (key: string, changes: { bio?: string; isPublic?: boolean }) => {
+    const profile = await run(key, "Couldn’t Update Your Page", () => updateProfile(changes));
+    if (profile === undefined) return;
+    setData({ ...data, profile: profile as typeof data.profile });
+    if (changes.isPublic !== undefined) {
+      Haptic.success();
+      track("creator_page_public", { isPublic: changes.isPublic });
+    }
+    if (changes.bio !== undefined) setBio(null);
+  };
+
+  const bioDraft = bio ?? data.profile.bio;
+  const reward = nextReward(data.profile.invitesJoined);
+
   const reportItems = (person: Person): MenuItem[] =>
     REPORT_REASONS.map((reason) => ({
       key: reason,
@@ -147,6 +173,13 @@ function Friends() {
 
   const menu: MenuItem[] = selected
     ? [
+        {
+          key: "page",
+          label: "View Page",
+          icon: UserRound,
+          onPress: () =>
+            router.push({ pathname: "/(pages)/(packs)/creator/[handle]", params: { handle: selected.handle } }),
+        },
         {
           key: "remove",
           label: "Remove Friend",
@@ -215,6 +248,74 @@ function Friends() {
         <Box px="lg">
           <Button title="Invite Friends" onPress={invite} />
         </Box>
+
+        <ListSection
+          title="Invite Rewards"
+          footer={
+            reward
+              ? `Friends who join Stickerê with your invite unlock sticker frames. ${reward.remaining} more for the ${reward.label}.`
+              : "You unlocked every frame. Thanks for bringing friends!"
+          }
+        >
+          {INVITE_REWARDS.map((item) => {
+            const unlocked = data.profile.invitesJoined >= item.joins;
+            return (
+              <ListRow
+                key={item.frame}
+                label={item.label}
+                detail={
+                  unlocked
+                    ? "Unlocked"
+                    : `${Math.min(data.profile.invitesJoined, item.joins)} of ${item.joins} friend${item.joins === 1 ? "" : "s"}`
+                }
+              />
+            );
+          })}
+        </ListSection>
+
+        <ListSection
+          title="Creator Page"
+          footer={
+            data.profile.isPublic
+              ? "Anyone can see your page and your public packs. Friends-only packs stay with friends."
+              : "Only friends can see your page. Make it public to show your packs in Discover."
+          }
+        >
+          <ListRow
+            label="Public Creator Page"
+            trailing={
+              <Toggle
+                value={data.profile.isPublic}
+                onValueChange={(isPublic) => void saveProfile("public", { isPublic })}
+                disabled={busy !== null}
+              />
+            }
+          />
+          <TextField
+            placeholder="A short bio"
+            accessibilityLabel="Your bio"
+            value={bioDraft}
+            maxLength={MAX_BIO}
+            onChangeText={setBio}
+            onSubmitEditing={() => void saveProfile("bio", { bio: bioDraft })}
+            returnKeyType="done"
+          />
+          {bio !== null && bio !== data.profile.bio && (
+            <ListRow
+              label="Save Bio"
+              tinted
+              loading={busy === "bio"}
+              onPress={() => void saveProfile("bio", { bio: bioDraft })}
+            />
+          )}
+          <ListRow
+            label="View My Page"
+            tinted
+            onPress={() =>
+              router.push({ pathname: "/(pages)/(packs)/creator/[handle]", params: { handle: data.profile.handle } })
+            }
+          />
+        </ListSection>
 
         <ListSection title="Add by Name">
           <TextField

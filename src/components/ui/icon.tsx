@@ -8,6 +8,8 @@ export type IconProps = {
   size?: number;
   color?: ThemeColor;
   strokeWidth?: number;
+  /** Fills the shape in the same color, for "on" states such as a voted heart. */
+  filled?: boolean;
 };
 
 /** Lucide icon tinted with a theme color. */
@@ -16,8 +18,9 @@ export function Icon({
   size = 20,
   color = "label",
   strokeWidth = 2,
+  filled = false,
 }: IconProps) {
   const theme = useTheme();
 
-  return <Glyph size={size} color={theme[color]} strokeWidth={strokeWidth} />;
+  return <Glyph size={size} color={theme[color]} strokeWidth={strokeWidth} fill={filled ? theme[color] : "none"} />;
 }

@@ -35,6 +35,13 @@ export type SocialErrorCode =
   | "TOO_MANY_REPORTS"
   | "TOO_LARGE"
   | "SELF"
+  | "INVALID_BIO"
+  | "OWN_ENTRY"
+  | "CHALLENGE_ENDED"
+  | "TOO_MANY_DROPS"
+  | "TOO_FAR"
+  | "OWN_DROP"
+  | "INVALID_LOCATION"
   | "NETWORK"
   | "UNKNOWN";
 
@@ -57,13 +64,20 @@ export const SOCIAL_ERROR_TEXT: Record<SocialErrorCode, string> = {
   TOO_MANY_REPORTS: "Thanks. You’ve sent a lot of reports today; try again tomorrow.",
   TOO_LARGE: "This sticker is too big to share.",
   SELF: "That’s you!",
+  INVALID_BIO: "Keep your bio to 160 characters.",
+  OWN_ENTRY: "You can’t vote for your own sticker.",
+  CHALLENGE_ENDED: "This challenge has ended. Try this week’s!",
+  TOO_MANY_DROPS: "You have 20 stickers on the map already. Pick one up to leave another.",
+  TOO_FAR: "Get closer to collect this sticker.",
+  OWN_DROP: "You left this one!",
+  INVALID_LOCATION: "Couldn’t get your location. Try again outside.",
   NETWORK: "You’re offline. Check your connection and try again.",
   UNKNOWN: "Something went wrong. Try again.",
 };
 
 const KNOWN = new Set(Object.keys(SOCIAL_ERROR_TEXT));
 
-async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function call<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const cookie = await getAuthClient().getCookie();
   let response: Awaited<ReturnType<typeof fetch>>;
   try {
@@ -83,13 +97,15 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
 
 // --- people --------------------------------------------------------------------------------------------------
 
-export type Profile = Person & { inviteCode: string };
+export type Profile = Person & { inviteCode: string; isPublic: boolean; bio: string; invitesJoined: number };
 export type FriendLists = Record<"friends" | "incoming" | "outgoing" | "blocked", Person[]>;
 export type FriendAction = "accept" | "decline" | "cancel" | "remove" | "block" | "unblock";
 
 export const getProfile = async () => (await call<{ profile: Profile }>("/api/profile")).profile;
 export const setHandle = async (handle: string) =>
   (await call<{ profile: Profile }>("/api/profile", { method: "PUT", body: { handle } })).profile;
+export const updateProfile = async (changes: Partial<{ bio: string; isPublic: boolean }>) =>
+  (await call<{ profile: Profile }>("/api/profile", { method: "PUT", body: changes })).profile;
 export const listFriends = () => call<FriendLists>("/api/friends");
 export const addFriend = async (by: { handle: string } | { code: string }) =>
   (await call<{ status: FriendStatus }>("/api/friends", { method: "POST", body: by })).status;
@@ -115,7 +131,7 @@ export const getSharedPack = async (id: string) =>
   (await call<{ pack: SharedPackDetail }>(`/api/packs/${encodeURIComponent(id)}`)).pack;
 export const updateSharedPack = async (
   id: string,
-  changes: Partial<{ name: string; visibility: Visibility; friendsCanAdd: boolean }>,
+  changes: Partial<{ name: string; visibility: Visibility; friendsCanAdd: boolean; listed: boolean }>,
 ) => (await call<{ pack: SharedPackDetail }>(`/api/packs/${encodeURIComponent(id)}`, { method: "PATCH", body: changes })).pack;
 export const deleteSharedSticker = (packId: string, stickerId: string) =>
   call(`/api/packs/${encodeURIComponent(packId)}/stickers/${encodeURIComponent(stickerId)}`, { method: "DELETE" });
@@ -129,7 +145,7 @@ export async function stickerImageSource(packId: string, stickerId: string) {
   return { uri: `${getAuthUrl()}${stickerImagePath(packId, stickerId)}`, headers: { cookie } };
 }
 
-const readBase64 = (path: string) => new File(Paths.document, path).base64();
+export const readBase64 = (path: string) => new File(Paths.document, path).base64();
 
 /** Uploads one local sticker into a shared pack, with its sound and credit. */
 export async function uploadSticker(packId: string, sticker: Sticker) {
@@ -161,7 +177,7 @@ export async function uploadSticker(packId: string, sticker: Sticker) {
 export async function publishPack(
   pack: Pack,
   stickers: Sticker[],
-  options: { visibility: Visibility; friendsCanAdd: boolean },
+  options: { visibility: Visibility; friendsCanAdd: boolean; listed?: boolean },
   onProgress?: (done: number, total: number) => void,
 ) {
   let shared: SharedPackDetail | null = null;
@@ -215,24 +231,33 @@ export async function unpublishPack(pack: Pack) {
   setPackShared(pack.id, null);
 }
 
+/** Downloads a file from the server (with the session cookie) into the cache; returns its local URI. */
+export async function downloadToCache(path: string, fileName: string) {
+  const cookie = await getAuthClient().getCookie();
+  let response: Awaited<ReturnType<typeof fetch>>;
+  try {
+    response = await fetch(`${getAuthUrl()}${path}`, { headers: { cookie }, credentials: "omit" });
+  } catch {
+    throw new SocialError("NETWORK");
+  }
+  if (!response.ok) throw new SocialError(response.status === 404 ? "NOT_FOUND" : "UNKNOWN");
+  const file = new File(Paths.cache, fileName);
+  file.create({ overwrite: true });
+  file.write(new Uint8Array(await response.arrayBuffer()));
+  return file.uri;
+}
+
+export const imageExtension = (mimeType: string) =>
+  mimeType === "image/gif" ? ".gif" : mimeType === "image/png" ? ".png" : ".webp";
+
 /** Downloads a shared sticker's image (and sound) into the cache, ready for the editor or `createSticker`. */
 export async function downloadSticker(packId: string, sticker: SharedStickerInfo) {
-  const cookie = await getAuthClient().getCookie();
-  const get = async (path: string, extension: string) => {
-    let response: Awaited<ReturnType<typeof fetch>>;
-    try {
-      response = await fetch(`${getAuthUrl()}${path}`, { headers: { cookie }, credentials: "omit" });
-    } catch {
-      throw new SocialError("NETWORK");
-    }
-    if (!response.ok) throw new SocialError(response.status === 404 ? "NOT_FOUND" : "UNKNOWN");
-    const file = new File(Paths.cache, `shared-${sticker.id}${extension}`);
-    file.create({ overwrite: true });
-    file.write(new Uint8Array(await response.arrayBuffer()));
-    return file.uri;
-  };
-  const extension = sticker.mimeType === "image/gif" ? ".gif" : sticker.mimeType === "image/png" ? ".png" : ".webp";
-  const imageUri = await get(stickerImagePath(packId, sticker.id), extension);
-  const soundUri = sticker.soundDurationMs ? await get(stickerSoundPath(packId, sticker.id), ".opus") : null;
+  const imageUri = await downloadToCache(
+    stickerImagePath(packId, sticker.id),
+    `shared-${sticker.id}${imageExtension(sticker.mimeType)}`,
+  );
+  const soundUri = sticker.soundDurationMs
+    ? await downloadToCache(stickerSoundPath(packId, sticker.id), `shared-${sticker.id}.opus`)
+    : null;
   return { imageUri, soundUri };
 }

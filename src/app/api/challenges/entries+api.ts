@@ -54,5 +54,5 @@ export async function POST(request: Request) {
     });
   }
   const [entry] = await describeEntries([row], user.id);
-  return json({ entry }, 201);
+  return json({ entry, replaced }, 201);
 }

@@ -1,26 +1,40 @@
 import { and, isNotNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Stack, useRouter } from "expo-router";
-import { MapPin } from "lucide-react-native";
+import { Gift, MapPin, MapPinPlus } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 
+import { RemoteImage } from "@/components/shared-sticker-image";
 import { StampMark } from "@/components/stamp";
 import {
   Box,
   Drawer,
   EmptyState,
+  HeaderButton,
   Icon,
   Image,
+  Menu,
   Pressable,
   Screen,
   Text,
+  showToast,
+  type MenuItem,
 } from "@/components/ui";
 import { db } from "@/db";
 import { inOpenPack } from "@/db/filters";
 import { stickers, type Sticker } from "@/db/schema";
+import { useDrops } from "@/hooks/use-drops";
 import { TAB_BAR_SIDE_MARGIN, useTabBarInset } from "@/hooks/use-tab-bar-inset";
+import { useTheme } from "@/hooks/use-theme";
+import { ACCOUNTS_ENABLED } from "@/lib/auth/config";
+import { Haptic } from "@/lib/haptics";
+import { track } from "@/lib/observe";
+import { currentPosition, saveCollectedDrop } from "@/lib/social/drops";
+import { withFeedback } from "@/lib/social/errors";
+import { dropImagePath, type DropInfo } from "@/lib/social/growth";
+import { collectDrop, pickUpDrop } from "@/lib/social/growth-client";
 import { shortPlace } from "@/lib/location";
 import { getStickerUri } from "@/lib/sticker-storage";
 
@@ -105,7 +119,29 @@ function SpotMarker({ spot }: { spot: Spot }) {
   );
 }
 
-/** Map of where each sticker's photo was taken. */
+const DROP = 48;
+
+/** A friend's sticker waiting to be found (a gift until collected), or one the user left or already found. */
+function DropMarker({ drop }: { drop: DropInfo }) {
+  const theme = useTheme();
+  const open = drop.isMine || drop.collected;
+  return (
+    <Box
+      center
+      radius="full"
+      bg={open ? "secondarySystemGroupedBackground" : "systemPurple"}
+      style={{ width: DROP, height: DROP, borderWidth: 3, borderColor: theme.systemBackground }}
+    >
+      {open ? (
+        <RemoteImage path={dropImagePath(drop.id)} cacheKey={drop.id} style={{ width: DROP - 12, height: DROP - 12 }} />
+      ) : (
+        <Icon icon={Gift} size={22} color="onTint" />
+      )}
+    </Box>
+  );
+}
+
+/** Map of where each sticker's photo was taken, and the stickers friends left around. */
 export default function StickerMap() {
   const router = useRouter();
   const tabInset = useTabBarInset();
@@ -123,15 +159,21 @@ export default function StickerMap() {
       ),
   );
   const spots = useMemo(() => groupIntoSpots(data), [data]);
+  const drops = useDrops();
+  const dropList = useMemo(() => drops.data ?? [], [drops.data]);
+  const [dropMenu, setDropMenu] = useState<DropInfo | null>(null);
+  // While collecting, the user waits for the location and the download: other drops wait too.
+  const [collecting, setCollecting] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string>();
   const touchStart = useRef({ x: 0, y: 0 });
   const [dismissing, setDismissing] = useState(false);
   const selected = spots.find((spot) => spot.key === selectedKey);
 
   // Custom markers are drawn once, then frozen: redrawing them every frame is slow on Android.
-  const signature = spots
-    .map((spot) => `${spot.key}:${spot.stickers.map((s) => s.id)}`)
-    .join("|");
+  const signature = [
+    ...spots.map((spot) => `${spot.key}:${spot.stickers.map((s) => s.id)}`),
+    ...dropList.map((drop) => `${drop.id}:${drop.collected}`),
+  ].join("|");
   const [settled, setSettled] = useState("");
   const tracking = settled !== signature;
   useEffect(() => {
@@ -140,9 +182,10 @@ export default function StickerMap() {
   }, [signature]);
 
   const region = useMemo(() => {
-    if (spots.length === 0) return undefined;
-    const lats = spots.map((spot) => spot.latitude);
-    const lons = spots.map((spot) => spot.longitude);
+    const points = [...spots, ...dropList];
+    if (points.length === 0) return undefined;
+    const lats = points.map((point) => point.latitude);
+    const lons = points.map((point) => point.longitude);
     const minLat = Math.min(...lats);
     const maxLat = Math.max(...lats);
     const minLon = Math.min(...lons);
@@ -153,16 +196,85 @@ export default function StickerMap() {
       latitudeDelta: Math.max((maxLat - minLat) * 1.6, 0.01),
       longitudeDelta: Math.max((maxLon - minLon) * 1.6, 0.01),
     };
-  }, [spots]);
+  }, [spots, dropList]);
+
+  const canDrop = ACCOUNTS_ENABLED && drops.signedIn;
+  const leave = () => router.push("/(pages)/(packs)/drop");
+  const header = (
+    <Stack.Screen
+      options={{
+        title: "",
+        headerRight: canDrop
+          ? () => <HeaderButton icon={MapPinPlus} accessibilityLabel="Leave a Sticker Here" onPress={leave} />
+          : undefined,
+      }}
+    />
+  );
+
+  /** Collects a friend's drop when close enough, and keeps it in "Found on the Map". */
+  const collect = async (drop: DropInfo) => {
+    setDropMenu(null);
+    setCollecting(true);
+    const position = await currentPosition().catch(() => null);
+    if (!position) {
+      setCollecting(false);
+      showToast("Location Is Off", "Allow location access in Settings to collect stickers.");
+      return;
+    }
+    const out = await withFeedback("Couldn’t Collect", async () => {
+      const collected = await collectDrop(drop.id, position);
+      await saveCollectedDrop(collected);
+      return collected;
+    });
+    setCollecting(false);
+    if (!out) return;
+    Haptic.success();
+    track("drop_collected");
+    showToast("Sticker Found!", `Saved to “Found on the Map”, with credit to @${drop.author.handle}.`);
+    await drops.reload();
+  };
+
+  const dropItems: MenuItem[] = dropMenu
+    ? dropMenu.isMine
+      ? [
+          {
+            key: "pick-up",
+            label: "Pick Up",
+            destructive: true,
+            confirm: "Pick this sticker up? Friends who found it keep their copy.",
+            onPress: () =>
+              void withFeedback("Couldn’t Pick Up", () => pickUpDrop(dropMenu.id)).then(
+                (out) => out !== undefined && void drops.reload(),
+              ),
+          },
+        ]
+      : dropMenu.collected
+        ? [
+            {
+              key: "save",
+              label: "Save Again",
+              onPress: () =>
+                void withFeedback("Couldn’t Save", () => saveCollectedDrop(dropMenu)).then(
+                  (out) => out !== undefined && showToast("Saved", "It’s in “Found on the Map”."),
+                ),
+            },
+          ]
+        : [{ key: "collect", label: "Collect", icon: Gift, onPress: () => void collect(dropMenu) }]
+    : [];
 
   if (!region) {
     return (
       <Screen bg="systemGroupedBackground">
-        <Stack.Screen options={{ title: "" }} />
+        {header}
         <EmptyState
           icon={MapPin}
           title="No Places Yet"
-          description="Stickers made from photos with a location show up here."
+          description={
+            canDrop
+              ? "Stickers made from photos with a location show up here, and so do stickers friends leave around."
+              : "Stickers made from photos with a location show up here."
+          }
+          action={canDrop ? { label: "Leave a Sticker Here", onPress: leave } : undefined}
         />
       </Screen>
     );
@@ -170,7 +282,7 @@ export default function StickerMap() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: "" }} />
+      {header}
       {/* MapView's own onPress waits ~400 ms to rule out a double tap. Reading the touch here closes the
           sheet the moment a finger lifts; a pin's onPress then re-selects if that is what was tapped. */}
       <View
@@ -207,6 +319,25 @@ export default function StickerMap() {
               }}
             >
               <SpotMarker spot={spot} />
+            </Marker>
+          ))}
+          {dropList.map((drop) => (
+            <Marker
+              key={`drop-${drop.id}`}
+              coordinate={drop}
+              anchor={{ x: 0.5, y: 0.5 }}
+              tracksViewChanges={tracking}
+              accessibilityLabel={
+                drop.isMine ? "A sticker you left" : `A sticker from @${drop.author.handle}${drop.collected ? ", found" : ""}`
+              }
+              onPress={(event) => {
+                event.stopPropagation();
+                if (collecting) return;
+                Haptic.tap();
+                setDropMenu(drop);
+              }}
+            >
+              <DropMarker drop={drop} />
             </Marker>
           ))}
         </MapView>
@@ -269,6 +400,18 @@ export default function StickerMap() {
           </Box>
         </Drawer>
       )}
+      <Menu
+        open={dropMenu !== null}
+        title={
+          dropMenu
+            ? dropMenu.isMine
+              ? "Your sticker"
+              : `From @${dropMenu.author.handle}${dropMenu.collected ? " · Found" : ""}`
+            : ""
+        }
+        items={dropItems}
+        onClose={() => setDropMenu(null)}
+      />
     </Screen>
   );
 }

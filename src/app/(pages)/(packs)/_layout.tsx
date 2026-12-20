@@ -62,6 +62,11 @@ export default function PacksLayout() {
       <Stack.Screen name="shared/[id]" options={{ title: "" }} />
       <Stack.Screen name="shared/add" options={{ title: "Add a Sticker" }} />
       <Stack.Screen name="share-pack" options={{ title: "" }} />
+      <Stack.Screen name="challenge/index" options={{ title: "Weekly Challenge" }} />
+      <Stack.Screen name="challenge/enter" options={{ title: "Enter the Challenge" }} />
+      <Stack.Screen name="creator/[handle]" options={{ title: "" }} />
+      <Stack.Screen name="discover" options={{ title: "Discover" }} />
+      <Stack.Screen name="drop" options={{ title: "Leave a Sticker Here" }} />
       <Stack.Screen
         name="edit-image"
         options={{ title: "", gestureEnabled: false }}
