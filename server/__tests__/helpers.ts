@@ -18,8 +18,11 @@ export function request(
 export const authMock = () => ({
   getRequestUser: async (req: Request) => {
     const id = req.headers.get("x-test-user");
-    // The display name is the id with a capital, so "ana" is "Ana".
-    return id ? { id, name: id[0].toUpperCase() + id.slice(1) } : null;
+    // The display name is the id with a capital, so "ana" is "Ana". Ids starting with "old" are accounts made long
+    // ago; everyone else signed up just now.
+    if (!id) return null;
+    const createdAt = id.startsWith("old") ? new Date("2020-01-01T00:00:00Z") : new Date();
+    return { id, name: id[0].toUpperCase() + id.slice(1), createdAt };
   },
 });
 

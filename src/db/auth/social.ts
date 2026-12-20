@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 import { user } from "./schema";
 
@@ -15,13 +15,24 @@ const userId = (name: string) =>
 
 const createdAt = () => timestamp("createdAt", { withTimezone: true }).defaultNow().notNull();
 
-/** How friends find each other: a unique @handle, and a secret invite code that makes a link. */
-export const profile = pgTable("profile", {
-  userId: userId("userId").primaryKey(),
-  handle: text("handle").notNull().unique(),
-  inviteCode: text("inviteCode").notNull().unique(),
-  createdAt: createdAt(),
-});
+/**
+ * How friends find each other: a unique @handle, and a secret invite code that makes a link. `isPublic` (off by
+ * default) opens a creator page anyone can see and lets packs appear in Discover. `invitedBy` is who invited a new
+ * account, for invite rewards.
+ */
+export const profile = pgTable(
+  "profile",
+  {
+    userId: userId("userId").primaryKey(),
+    handle: text("handle").notNull().unique(),
+    inviteCode: text("inviteCode").notNull().unique(),
+    isPublic: boolean("isPublic").notNull().default(false),
+    bio: text("bio").notNull().default(""),
+    invitedBy: text("invitedBy").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("profile_invitedBy_idx").on(t.invitedBy)],
+);
 
 /**
  * One row per pair of people, stored with the smaller id first so a pair can't appear twice. `requesterId` says who
@@ -60,13 +71,17 @@ export const report = pgTable(
   {
     id: text("id").primaryKey(),
     reporterId: userId("reporterId"),
-    kind: text("kind", { enum: ["user", "pack", "sticker"] }).notNull(),
+    kind: text("kind", { enum: ["user", "pack", "sticker", "entry"] }).notNull(),
     targetId: text("targetId").notNull(),
     reason: text("reason").notNull(),
     status: text("status", { enum: ["open", "closed"] }).notNull().default("open"),
     createdAt: createdAt(),
   },
-  (t) => [index("report_status_idx").on(t.status, t.createdAt), index("report_reporterId_idx").on(t.reporterId, t.createdAt)],
+  (t) => [
+    index("report_status_idx").on(t.status, t.createdAt),
+    index("report_reporterId_idx").on(t.reporterId, t.createdAt),
+    index("report_target_idx").on(t.kind, t.targetId),
+  ],
 );
 
 /** Expo push tokens of the devices a user is signed in on, for friend activity notifications. */

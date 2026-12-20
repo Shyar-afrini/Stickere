@@ -4,8 +4,18 @@ import { betterAuth } from "better-auth";
 import { eq } from "drizzle-orm";
 
 import * as schema from "@/db/auth/schema";
-import { backup, sharedPack, sharedSticker } from "@/db/backup/schema";
+import {
+  backup,
+  challengeEntry,
+  challengeVote,
+  dropCollect,
+  packSave,
+  sharedPack,
+  sharedSticker,
+  stickerDrop,
+} from "@/db/backup/schema";
 import { authDb } from "@/lib/auth/db";
+import { recountVotes } from "@/lib/social/challenges-server";
 import { backupDb } from "@/lib/backup/server";
 
 /**
@@ -47,6 +57,16 @@ export const auth = betterAuth({
         await backupDb.delete(backup).where(eq(backup.userId, user.id));
         await backupDb.delete(sharedSticker).where(eq(sharedSticker.authorId, user.id));
         await backupDb.delete(sharedPack).where(eq(sharedPack.ownerId, user.id));
+        await backupDb.delete(packSave).where(eq(packSave.userId, user.id));
+        await backupDb.delete(challengeEntry).where(eq(challengeEntry.authorId, user.id));
+        // Their votes go too, and the entries they voted for count again.
+        const votes = await backupDb
+          .delete(challengeVote)
+          .where(eq(challengeVote.voterId, user.id))
+          .returning({ entryId: challengeVote.entryId });
+        for (const { entryId } of votes) await recountVotes(entryId);
+        await backupDb.delete(stickerDrop).where(eq(stickerDrop.authorId, user.id));
+        await backupDb.delete(dropCollect).where(eq(dropCollect.userId, user.id));
         // Remixes elsewhere keep their image but no longer point at a person who left.
         await backupDb
           .update(sharedSticker)

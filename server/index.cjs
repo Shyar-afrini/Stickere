@@ -26,9 +26,9 @@ const server = createServer((req, res) => {
     res.end("ok");
     return;
   }
-  // Only the API and the share-link pages (/p/<pack>, /f/<invite>) are public; the web build of the screens is not
+  // Only the API and the share-link pages (/p/<pack>, /f/<invite>, /c/<creator>) are public; the web build of the screens is not
   // part of the product.
-  if (!/^\/(api|p|f)\//.test(req.url ?? "")) {
+  if (!/^\/(api|p|f|c)\//.test(req.url ?? "")) {
     res.writeHead(404, { "content-type": "text/plain" });
     res.end("Not found");
     return;

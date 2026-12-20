@@ -105,3 +105,12 @@ export async function readJson<T>(request: Request): Promise<Partial<T> | null> 
     return null;
   }
 }
+
+/** Everyone this user blocked or was blocked by: hidden from each other everywhere. */
+export async function blockedIds(userId: string) {
+  const rows = await authDb
+    .select({ blockerId: block.blockerId, blockedId: block.blockedId })
+    .from(block)
+    .where(or(eq(block.blockerId, userId), eq(block.blockedId, userId)));
+  return new Set(rows.map((row) => (row.blockerId === userId ? row.blockedId : row.blockerId)));
+}
