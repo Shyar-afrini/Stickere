@@ -5,7 +5,7 @@ Make stickers, keep them in packs, and share them with friends. A Turborepo mono
 | Folder | Package | What it is |
 | --- | --- | --- |
 | `apps/mobile` | `@stickere/mobile` | The Expo app (iOS and Android): Expo Router screens in `src/app`, the on-device SQLite library, the `sticker-kit` native module. EAS builds it. |
-| `apps/backend` | `@stickere/backend` | The API on Railway: Hono on Node. Accounts (Better Auth), backups, sounds, friends, shared packs, challenges, drops and the share-link pages. Two Postgres databases. See [docs/server.md](docs/server.md). |
+| `apps/backend` | `@stickere/backend` | The API on Railway: NestJS on Node (Express). Accounts (Better Auth), backups, sounds, friends, shared packs, challenges, drops and the share-link pages. Two Postgres databases. See [docs/server.md](docs/server.md). |
 | `packages/shared` | `@stickere/shared` | Plain TypeScript both use: sharing rules, challenge and drop types, sound limits, the `.backup` format, distance maths. Imported as `@stickere/shared/<path>` (for example `@stickere/shared/social/rules`), compiled by Metro and tsup, no build step. |
 
 ## Get started

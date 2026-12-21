@@ -1,15 +1,22 @@
 # The API (apps/backend)
 
-The server is its own workspace, `apps/backend`: a [Hono](https://hono.dev) app on Node. Each route is a module in
-`src/routes` that mirrors its URL (`routes/api/packs/[id].ts` answers `/api/packs/:id`) and exports one web-standard
-handler per method, `(request, params) => Response`. `src/app.ts` lists every URL and its module; `src/index.ts`
-checks the environment and listens on `PORT`. `/api/auth/*` is Better Auth (accounts, sessions, passwords). It runs
-on Railway as one Node service, next to the two Postgres databases.
+The server is its own workspace, `apps/backend`: a [NestJS](https://nestjs.com) app on Node (Express). One Nest
+module per area (`auth`, `backup`, `sound`, `social`, `packs`, `challenges`, `drops`, `creators`, `links`, `health`),
+each with a controller that maps its URLs. A controller hands the request to that URL's handler in `src/routes`,
+which mirrors the URL (`routes/api/packs/[id].ts` answers `/api/packs/:id`) and exports one web-standard handler per
+method, `(request, params) => Response` (`src/web/handle.ts` converts between Express and web requests). The
+handlers know nothing about Nest, so the API tests call them directly. Nest's body parser is off: handlers read the
+raw body themselves. `src/main.ts` checks the environment and listens on `PORT`. `/api/auth/*` is Better Auth
+(accounts, sessions, passwords). It runs on Railway as one Node service, next to the two Postgres databases.
+
+To add a route: write its handler in `src/routes/...`, then add a method to the area's controller
+(`@Get("api/...")`, `@Post(...)`, ...) that calls `handle(route.GET, req, res)`. A new area gets its own module,
+imported in `src/app.module.ts`.
 
 | Piece | What it is |
 | --- | --- |
-| `npm run dev` (in `apps/backend`, or `npm run dev:backend` at the root) | Runs `src/index.ts` with tsx, restarting on changes, with `apps/backend/.env` |
-| `npm run build` | tsup bundles `src/index.ts` and `@stickere/shared` into `dist/index.js` |
+| `npm run dev` (in `apps/backend`, or `npm run dev:backend` at the root) | tsup in watch mode: rebuilds and restarts `dist/index.js` on changes, with `apps/backend/.env` |
+| `npm run build` | tsup (SWC for the Nest decorators) bundles `src/main.ts` and `@stickere/shared` into `dist/index.js` |
 | `npm run migrate` | `scripts/migrate.cjs`: applies `drizzle/auth` to the Auth database and `drizzle/backup` to the Backups database |
 | `npm run start` | `node dist/index.js`: serves `/api/*` and the link pages on `PORT`, plus `/health` for Railway |
 | `npm run db:auth:generate`, `npm run db:backup:generate` | New migrations after a change to `src/db/auth` or `src/db/backup` |
@@ -62,8 +69,10 @@ After the upload:
 sign-up creates an account and sets the session cookie, `/api/backup` lists that account's backups and answers 401
 without a session, and a file that is not a `.backup` is refused with 400.
 
-2026-12-21, after the move to `apps/backend` (Hono): the same migrations, `/health`, `/api/auth/ok`, sign-up,
-`/api/backup` and `/api/profile` with the session cookie, and 404 for unknown paths, from the built `dist/index.js`.
+2026-12-21, on NestJS: the same migrations, `/health`, `/api/auth/ok`, sign-up and sign-in (session cookie set),
+`/api/backup` (list, and a non-backup upload refused with 400), `/api/profile` (read and update), `/api/challenges`,
+`/api/discover`, a link page, `/api/sound` (a WAV upload comes back as Ogg Opus with its duration), 404 for unknown
+paths and methods, and a clean exit on SIGTERM, from the built `dist/index.js`.
 
 ## Friends and shared packs (phase 3)
 
