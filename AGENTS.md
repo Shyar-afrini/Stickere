@@ -1,4 +1,4 @@
-This is a Turborepo monorepo (npm workspaces). The Expo/React Native app is `apps/mobile`, the API (Hono on Node,
+This is a Turborepo monorepo (npm workspaces). The Expo/React Native app is `apps/mobile`, the API (NestJS on Node,
 deployed on Railway) is `apps/backend`, and TypeScript both use is `packages/shared` (see README.md). In the app,
 prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
@@ -32,7 +32,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `apps/mobile/src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`. API routes are not Expo Router routes: they live in `apps/backend/src/routes` and are listed in `apps/backend/src/app.ts`.
+- Use **Expo Router** for all navigation. Routes live in `apps/mobile/src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`. API routes are not Expo Router routes: their handlers live in `apps/backend/src/routes`, and the NestJS controllers in `apps/backend/src/<area>/` map each URL to one.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 
