@@ -1,0 +1,22 @@
+{
+  "name": "@stickere/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pure TypeScript shared by the app and the API: sharing rules, challenge and drop types, sound limits, the .backup format, geo maths.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.0",
+    "@babel/preset-typescript": "^7.29.0",
+    "@types/jest": "^30.0.0",
+    "babel-jest": "^30.5.2",
+    "jest": "^30.5.2",
+    "typescript": "~6.0.3"
+  }
+}

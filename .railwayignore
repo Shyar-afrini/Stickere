@@ -5,7 +5,8 @@ password.txt
 !.env.example
 node_modules/
 dist/
-/ios
-/android
+apps/mobile/ios
+apps/mobile/android
 .expo/
 .git/
+.turbo/

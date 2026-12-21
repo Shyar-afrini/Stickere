@@ -1,30 +1,45 @@
-# Sign-in and backup server
+# The API (apps/backend)
 
-The app's API routes (`src/app/api`) are the server: `/api/auth/*` (Better Auth: accounts, sessions, passwords)
-and `/api/backup` (the signed-in user's `.backup` files). In development the Expo dev server runs them. In
-production they run as one Node service on Railway, next to the two Postgres databases.
+The server is its own workspace, `apps/backend`: a [Hono](https://hono.dev) app on Node. Each route is a module in
+`src/routes` that mirrors its URL (`routes/api/packs/[id].ts` answers `/api/packs/:id`) and exports one web-standard
+handler per method, `(request, params) => Response`. `src/app.ts` lists every URL and its module; `src/index.ts`
+checks the environment and listens on `PORT`. `/api/auth/*` is Better Auth (accounts, sessions, passwords). It runs
+on Railway as one Node service, next to the two Postgres databases.
 
 | Piece | What it is |
 | --- | --- |
-| `npm run server:build` | `expo export --platform web`: bundles the API routes into `dist/server` |
-| `npm run server:migrate` | Applies `drizzle/auth` to the Auth database and `drizzle/backup` to the Backups database |
-| `npm run server:start` | `node server/index.cjs`: serves `/api/*` on `PORT`, plus `/health` for Railway |
+| `npm run dev` (in `apps/backend`, or `npm run dev:backend` at the root) | Runs `src/index.ts` with tsx, restarting on changes, with `apps/backend/.env` |
+| `npm run build` | tsup bundles `src/index.ts` and `@stickere/shared` into `dist/index.js` |
+| `npm run migrate` | `scripts/migrate.cjs`: applies `drizzle/auth` to the Auth database and `drizzle/backup` to the Backups database |
+| `npm run start` | `node dist/index.js`: serves `/api/*` and the link pages on `PORT`, plus `/health` for Railway |
+| `npm run db:auth:generate`, `npm run db:backup:generate` | New migrations after a change to `src/db/auth` or `src/db/backup` |
 | `/api/sound` | Encodes a recording into a WhatsApp sticker sound (mono Ogg Opus, 32 kbps, under 10 s) with ffmpeg. Needs `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg` on the service (set) |
-| `/api/profile`, `/api/friends`, `/api/friends/[id]` | Friends: a @handle and invite code per person, requests, accept, remove, block, unblock. Stored in the Auth database (`src/db/auth/social.ts`) |
+| `/api/profile`, `/api/friends`, `/api/friends/[id]` | Friends: a @handle and invite code per person, requests, accept, remove, block, unblock. Stored in the Auth database (`apps/backend/src/db/auth/social.ts`) |
 | `/api/packs`, `/api/packs/[id]`, `/api/packs/[id]/stickers` | Shared packs: friends only by default, optionally anyone with the link, optionally open to friends' stickers. Stickers (image and sound bytes) live in the Backups database |
 | `/api/reports`, `/api/push-token` | Reports for review (`report` table, status `open`), and the Expo push tokens friend notifications go to |
 | `/api/challenges`, `/api/challenges/entries/...` | Weekly challenges: the ISO week's theme, one entry per person a week (friends see it; "Show to Everyone" adds it to the public view), one vote per person, last week's winner |
 | `/api/creators/[handle]`, `/api/discover`, `/api/packs/[id]/saves` | Creator pages (private to friends until the person makes theirs public), Discover (listed public packs of public creators, most saved first) and save counts |
 | `/api/drops`, `/api/drops/[id]/...` | Stickers left on the map for friends; collected within 150 m, gone after 30 days |
 | `/p/<id>`, `/f/<code>`, `/c/<handle>` | The web pages a pack link or an invite link opens without the app: an "Open in Stickerê" button and the store buttons. A friends-only pack (or a private creator) shows nothing here |
-| `railway.json` | Tells Railway to build, migrate before each deploy, start, and health-check `/health` |
+| `railway.json` (repository root) | Tells Railway to build, migrate before each deploy, start, and health-check `/health` |
 
 ## Deploy on Railway
 
 The **API** service already exists in the Stickerê project (production, europe-west4): 0.5 vCPU, 0.5 GB RAM,
 serverless (sleeps when idle and wakes on the next request), domain `https://api-production-cc4feafe.up.railway.app`,
-with the variables below set. It deploys from this GitHub repository and redeploys on every push to its branch
-(`claude/project-thread-uhxe2r` until that PR merges; then switch the service to `main` in Railway settings).
+with the variables below set. It deploys `main` from this GitHub repository.
+
+It builds from the **repository root** (Root Directory empty or `/`), because the workspaces share the root
+`package-lock.json`. `railway.json` at the root sets everything else, so the service needs no custom commands:
+
+- Build: `npx turbo run build --filter=@stickere/backend` (after Railpack's `npm ci` at the root).
+- Pre-deploy: `npm run migrate --workspace=@stickere/backend`.
+- Start: `node apps/backend/dist/index.js`.
+- Watch paths: only changes under `apps/backend`, `packages/shared` and the root config files redeploy. A commit that
+  only touches the app does not.
+
+If build, pre-deploy or start commands were typed into the service's Settings by hand, clear them: `railway.json`
+should be the only place they are set. `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg` stays as it is.
 
 Its variables (never in the app, never in git):
    - `AUTH_DATABASE_URL`: `${{Auth.DATABASE_URL}}`.
@@ -36,21 +51,24 @@ After the upload:
 
 1. The server refuses to start if a variable is missing. The first request after it sleeps takes a few seconds.
 2. Check `https://<domain>/health` answers `ok` and `https://<domain>/api/auth/ok` answers `{"ok":true}`.
-3. In EAS, set `EXPO_PUBLIC_AUTH_URL` to the same https URL and `EXPO_PUBLIC_FEATURE_ACCOUNTS=1`, then build.
+3. In EAS (`apps/mobile/eas.json`), `EXPO_PUBLIC_AUTH_URL` is the same https URL and `EXPO_PUBLIC_FEATURE_ACCOUNTS=1`.
 
 `drizzle-kit` (a dev dependency) runs the migrations. If Railway's image leaves dev dependencies out, run
-`npm run server:migrate` once from a machine with both database URLs set instead, and remove `preDeployCommand`.
+`npm run migrate` in `apps/backend` once from a machine with both database URLs set instead, and remove `preDeployCommand`.
 
-## Checked locally (2026-12-19)
+## Checked locally
 
-Against two local Postgres databases: both migrations apply, `/health` and `/api/auth/ok` answer 200, sign-up
-creates an account and sets the session cookie, `/api/backup` lists that account's backups and answers 401
+2026-12-19, against two local Postgres databases: both migrations apply, `/health` and `/api/auth/ok` answer 200,
+sign-up creates an account and sets the session cookie, `/api/backup` lists that account's backups and answers 401
 without a session, and a file that is not a `.backup` is refused with 400.
+
+2026-12-21, after the move to `apps/backend` (Hono): the same migrations, `/health`, `/api/auth/ok`, sign-up,
+`/api/backup` and `/api/profile` with the session cookie, and 404 for unknown paths, from the built `dist/index.js`.
 
 ## Friends and shared packs (phase 3)
 
-- Migrations: `drizzle/auth/0003_social.sql` (profile, friendship, block, report, pushToken) and
-  `drizzle/backup/0001_shared_packs.sql` (sharedPack, sharedSticker). The pre-deploy step applies both.
+- Migrations: `apps/backend/drizzle/auth/0003_social.sql` (profile, friendship, block, report, pushToken) and
+  `apps/backend/drizzle/backup/0001_shared_packs.sql` (sharedPack, sharedSticker). The pre-deploy step applies both.
 - Deleting an account removes its friends, blocks, reports and push tokens (foreign keys), and its shared packs and
   the stickers it added to friends' packs (the `beforeDelete` hook).
 - Reports land in the `report` table with status `open`. Review them in the Auth database (Railway's data tab or
@@ -64,8 +82,8 @@ without a session, and a file that is not a `.backup` is refused with 400.
 
 ## Growth (phase 4)
 
-- Migrations: `drizzle/auth/0004_growth.sql` (profile `isPublic`, `bio`, `invitedBy`; report kind `entry`) and
-  `drizzle/backup/0002_growth.sql` (challengeEntry, challengeVote, packSave, stickerDrop, dropCollect; sharedPack
+- Migrations: `apps/backend/drizzle/auth/0004_growth.sql` (profile `isPublic`, `bio`, `invitedBy`; report kind `entry`) and
+  `apps/backend/drizzle/backup/0002_growth.sql` (challengeEntry, challengeVote, packSave, stickerDrop, dropCollect; sharedPack
   `listed`, `hidden`, `saveCount`). The pre-deploy step applies both.
 - Everything public is opt-in: creator pages start private, Discover needs both a public profile and "Show in
   Discover" on a public pack, and challenge entries are friends-only unless "Show to Everyone" is on. Drops are
@@ -75,7 +93,7 @@ without a session, and a file that is not a `.backup` is refused with 400.
   reports (`status = 'closed'`) in the Auth database.
 - Invite rewards count accounts under 7 days old that add a friend with that friend's invite code (`profile.invitedBy`).
   1 join unlocks the Heart frame, 3 the Star frame. The app keeps the count on the phone so the frames work offline.
-- Challenge themes rotate weekly from `CHALLENGE_THEMES` in `src/lib/social/growth.ts` (weeks run Monday to Sunday
+- Challenge themes rotate weekly from `CHALLENGE_THEMES` in `packages/shared/src/social/growth.ts` (weeks run Monday to Sunday
   in UTC). There is no scheduled job: last week's winner is worked out when someone opens the challenge.
 - Deleting an account also removes its entries, votes (recounting the entries they were on), saves, drops and
   collections.

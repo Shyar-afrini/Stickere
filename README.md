@@ -1,56 +1,61 @@
-# Welcome to your Expo app 👋
+# Stickerê
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Make stickers, keep them in packs, and share them with friends. A Turborepo monorepo with npm workspaces:
+
+| Folder | Package | What it is |
+| --- | --- | --- |
+| `apps/mobile` | `@stickere/mobile` | The Expo app (iOS and Android): Expo Router screens in `src/app`, the on-device SQLite library, the `sticker-kit` native module. EAS builds it. |
+| `apps/backend` | `@stickere/backend` | The API on Railway: Hono on Node. Accounts (Better Auth), backups, sounds, friends, shared packs, challenges, drops and the share-link pages. Two Postgres databases. See [docs/server.md](docs/server.md). |
+| `packages/shared` | `@stickere/shared` | Plain TypeScript both use: sharing rules, challenge and drop types, sound limits, the `.backup` format, distance maths. Imported as `@stickere/shared/<path>` (for example `@stickere/shared/social/rules`), compiled by Metro and tsup, no build step. |
 
 ## Get started
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
 ```bash
-npm run reset-project
+npm install          # once, at the root: installs every workspace
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Put the app's public settings in `apps/mobile/.env` and the server's secrets in `apps/backend/.env` (copy each
+folder's `.env.example`). Then, from the root:
 
-### Other setup steps
+```bash
+npm run dev          # the API on port 3000 and the Expo dev server, side by side
+npm run dev:mobile   # only the Expo dev server (uses EXPO_PUBLIC_AUTH_URL, e.g. the Railway API)
+npm run dev:backend  # only the API
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+With `EXPO_PUBLIC_AUTH_URL` empty, a development build talks to the API on the same computer as the Expo dev server
+(port 3000).
 
-## Learn more
+| From the root | Runs in every workspace that has it |
+| --- | --- |
+| `npm run build` | Builds the API into `apps/backend/dist` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `expo lint` (app) |
+| `npm test` | Jest: app logic, shared rules, API routes against in-memory Postgres. See [docs/testing.md](docs/testing.md). |
 
-To learn more about developing your project with Expo, look at the following resources:
+Turborepo caches these, so a second run with nothing changed is instant. Run one workspace's script with
+`npm run <script> --workspace=@stickere/mobile` (or `-w @stickere/backend`), or from inside its folder.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## The app
 
-## Join the community
+EAS and the Expo CLI run from `apps/mobile` (that is where `app.json` and `eas.json` are):
 
-Join our community of developers creating universal apps.
+```bash
+cd apps/mobile
+npx expo start --dev-client
+npx eas-cli@latest build --profile development --platform android   # or: npm run build:dev:android
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Add native libraries with `npx expo install <package>` from `apps/mobile`. EAS uploads the whole repository and
+installs it from the root lockfile; `.easignore` (at the root) keeps the generated `apps/mobile/ios` and
+`apps/mobile/android` folders out.
+
+## The API
+
+```bash
+npm run build --workspace=@stickere/backend     # tsup: apps/backend/dist/index.js
+npm run migrate --workspace=@stickere/backend   # applies drizzle/auth and drizzle/backup
+npm run start --workspace=@stickere/backend     # serves /api/*, /p, /f, /c and /health on PORT
+```
+
+Railway deploys it from the root with `railway.json`. Details in [docs/server.md](docs/server.md).
