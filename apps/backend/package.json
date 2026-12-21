@@ -1,0 +1,44 @@
+{
+  "name": "@stickere/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "build": "tsup",
+    "start": "node dist/index.js",
+    "migrate": "node scripts/migrate.cjs",
+    "db:auth:generate": "drizzle-kit generate --config drizzle.auth.config.ts",
+    "db:auth:migrate": "drizzle-kit migrate --config drizzle.auth.config.ts",
+    "db:backup:generate": "drizzle-kit generate --config drizzle.backup.config.ts",
+    "db:backup:migrate": "drizzle-kit migrate --config drizzle.backup.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest"
+  },
+  "dependencies": {
+    "@better-auth/expo": "^1.7.16",
+    "@hono/node-server": "^2.1.13",
+    "@stickere/shared": "*",
+    "better-auth": "^1.7.16",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.0",
+    "@babel/preset-typescript": "^7.29.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "babel-jest": "^30.5.2",
+    "cross-env": "^10.1.0",
+    "drizzle-kit": "^0.31.11",
+    "jest": "^30.5.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3"
+  }
+}
