@@ -8,7 +8,6 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "APP_VARIANT": "development",
         "EXPO_PUBLIC_AUTH_URL": "https://api-production-cc4feafe.up.railway.app",
         "EXPO_PUBLIC_FEATURE_ACCOUNTS": "1"
       }
@@ -16,7 +15,6 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "APP_VARIANT": "preview",
         "EXPO_PUBLIC_AUTH_URL": "https://api-production-cc4feafe.up.railway.app",
         "EXPO_PUBLIC_FEATURE_ACCOUNTS": "1"
       }
@@ -24,7 +22,6 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "APP_VARIANT": "production",
         "EXPO_PUBLIC_AUTH_URL": "https://api-production-cc4feafe.up.railway.app",
         "EXPO_PUBLIC_FEATURE_ACCOUNTS": "1"
       }
