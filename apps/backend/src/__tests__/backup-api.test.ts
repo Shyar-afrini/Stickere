@@ -1,40 +1,23 @@
 /**
- * Integration tests for /api/backup and /api/backup/[id]: the real route handlers and Drizzle queries against an
+ * Integration tests for /api/backup and /api/backup/:id: the real Nest app and Drizzle queries against an
  * in-memory Postgres (PGlite) migrated with the real `drizzle/backup` migrations. Only the session is faked.
  */
 import { encodeBackup, BACKUP_VERSION, MAX_BACKUP_BYTES, type BackupManifest } from "@stickere/shared/backup/format";
 
-import { request } from "./helpers";
+import { migrate, request, route, testApi } from "./helpers";
 
-import * as listRoute from "@/routes/api/backup";
-import * as itemRoute from "@/routes/api/backup/[id]";
+const listRoute = route("/api/backup");
+const itemRoute = route("/api/backup/:id");
 
-jest.mock("@/lib/auth/server", () => jest.requireActual("./helpers").authMock());
-jest.mock("@/lib/backup/server", () => {
-  const { PGlite } = jest.requireActual("@electric-sql/pglite");
-  const { drizzle } = jest.requireActual("drizzle-orm/pglite");
-  const client = new PGlite();
-  return { client, backupDb: drizzle(client) };
-});
-
-const db = jest.requireMock("@/lib/backup/server") as {
-  client: {
-    exec: (sql: string) => Promise<unknown>;
-    query: (sql: string) => Promise<{ rows: unknown[] }>;
-    close: () => Promise<void>;
-  };
-};
+const api = testApi();
+const db = api.content;
 
 beforeAll(async () => {
-  const { readFileSync, readdirSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
-  const { join } = jest.requireActual<typeof import("node:path")>("node:path");
-  const dir = join(__dirname, "../../drizzle/backup");
-  for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
-    await db.client.exec(readFileSync(join(dir, file), "utf8").replaceAll("--> statement-breakpoint", ""));
-  }
+  await migrate(db.client, "backup");
+  await api.start();
 });
 
-afterAll(() => db.client.close());
+afterAll(() => api.stop());
 
 beforeEach(async () => {
   await db.client.exec('DELETE FROM "backup"');

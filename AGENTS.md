@@ -32,7 +32,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in `apps/mobile/src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`. API routes are not Expo Router routes: their handlers live in `apps/backend/src/routes`, and the NestJS controllers in `apps/backend/src/<area>/` map each URL to one.
+- Use **Expo Router** for all navigation. Routes live in `apps/mobile/src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`. API routes are not Expo Router routes: they are NestJS feature modules in `apps/backend/src/modules/<feature>/` (controller for the URLs, service for the logic, DTOs), see docs/server.md.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
 

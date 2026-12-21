@@ -1,21 +1,26 @@
 import { Module } from "@nestjs/common";
 
-import { AuthModule } from "@/auth/auth.module";
-import { BackupModule } from "@/backup/backup.module";
-import { SoundModule } from "@/sound/sound.module";
-import { SocialModule } from "@/social/social.module";
-import { PacksModule } from "@/packs/packs.module";
-import { ChallengesModule } from "@/challenges/challenges.module";
-import { DropsModule } from "@/drops/drops.module";
-import { CreatorsModule } from "@/creators/creators.module";
-import { LinksModule } from "@/links/links.module";
-import { HealthModule } from "@/health/health.module";
+import { DatabaseModule } from "@/database/database.module";
+import { AuthModule } from "@/modules/auth/auth.module";
+import { BackupModule } from "@/modules/backup/backup.module";
+import { ChallengesModule } from "@/modules/challenges/challenges.module";
+import { CreatorsModule } from "@/modules/creators/creators.module";
+import { DropsModule } from "@/modules/drops/drops.module";
+import { HealthModule } from "@/modules/health/health.module";
+import { LinksModule } from "@/modules/links/links.module";
+import { PacksModule } from "@/modules/packs/packs.module";
+import { SocialModule } from "@/modules/social/social.module";
+import { SoundModule } from "@/modules/sound/sound.module";
 
-/** The whole API: one module per area. Each controller maps its URLs to the handlers in `src/routes`. */
+/**
+ * The whole API. `DatabaseModule` and `AuthModule` are global (database clients, the session guard); every other
+ * module is one feature with its controller, service and DTOs under `src/modules/<feature>`.
+ */
 @Module({
   imports: [
-    HealthModule,
+    DatabaseModule,
     AuthModule,
+    HealthModule,
     BackupModule,
     SoundModule,
     SocialModule,

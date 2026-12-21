@@ -1,52 +1,38 @@
 /**
- * Integration tests for friends and shared packs: the real route handlers and Drizzle queries on two in-memory
+ * Integration tests for friends and shared packs: the real Nest app (modules, controllers, services) and Drizzle queries on two in-memory
  * Postgres databases (PGlite), migrated with the real `drizzle/auth` and `drizzle/backup` migrations, as on Railway.
- * Only the session and the push service are faked.
+ * Only the session and push notifications are faked.
  */
-import { jsonRequest, migrate, request } from "./helpers";
-
-import * as friendsRoute from "@/routes/api/friends";
-import * as friendRoute from "@/routes/api/friends/[id]";
-import * as profileRoute from "@/routes/api/profile";
-import * as reportsRoute from "@/routes/api/reports";
-import * as pushTokenRoute from "@/routes/api/push-token";
-import * as packsRoute from "@/routes/api/packs";
-import * as packRoute from "@/routes/api/packs/[id]";
-import * as stickersRoute from "@/routes/api/packs/[id]/stickers";
-import * as stickerRoute from "@/routes/api/packs/[id]/stickers/[stickerId]";
-import * as imageRoute from "@/routes/api/packs/[id]/stickers/[stickerId]/image";
-import * as soundRoute from "@/routes/api/packs/[id]/stickers/[stickerId]/sound";
-import * as packLink from "@/routes/p/[id]";
-import * as inviteLink from "@/routes/f/[code]";
 import { MAX_SHARED_STICKERS, type SharedPackDetail, type SharedPackSummary } from "@stickere/shared/social/rules";
 
-jest.mock("@/lib/auth/server", () => jest.requireActual("./helpers").authMock());
-jest.mock("@/lib/auth/db", () => {
-  const { client, db } = jest.requireActual("./helpers").memoryDb();
-  return { client, authDb: db };
-});
-jest.mock("@/lib/backup/server", () => {
-  const { client, db } = jest.requireActual("./helpers").memoryDb();
-  return { client, backupDb: db };
-});
-jest.mock("@/lib/push/server", () => ({ notify: jest.fn(async () => {}) }));
+import { jsonRequest, migrate, request, route, testApi } from "./helpers";
 
-type Client = { exec: (sql: string) => Promise<unknown>; close: () => Promise<void> };
-const auth = jest.requireMock("@/lib/auth/db") as { client: Client };
-const content = jest.requireMock("@/lib/backup/server") as { client: Client };
-const { notify } = jest.requireMock("@/lib/push/server") as { notify: jest.Mock };
+const friendsRoute = route("/api/friends");
+const friendRoute = route("/api/friends/:id");
+const profileRoute = route("/api/profile");
+const reportsRoute = route("/api/reports");
+const pushTokenRoute = route("/api/push-token");
+const packsRoute = route("/api/packs");
+const packRoute = route("/api/packs/:id");
+const stickersRoute = route("/api/packs/:id/stickers");
+const stickerRoute = route("/api/packs/:id/stickers/:stickerId");
+const imageRoute = route("/api/packs/:id/stickers/:stickerId/image");
+const soundRoute = route("/api/packs/:id/stickers/:stickerId/sound");
+const packLink = route("/p/:id");
+const inviteLink = route("/f/:code");
+
+const api = testApi();
+const { auth, content, notify } = api;
 
 const PEOPLE = ["ana", "ben", "cat", "dan"];
 
 beforeAll(async () => {
   await migrate(auth.client, "auth");
   await migrate(content.client, "backup");
+  await api.start();
 });
 
-afterAll(async () => {
-  await auth.client.close();
-  await content.client.close();
-});
+afterAll(() => api.stop());
 
 beforeEach(async () => {
   await auth.client.exec('DELETE FROM "user"; DELETE FROM "report";');

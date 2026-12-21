@@ -1,17 +1,30 @@
 # The API (apps/backend)
 
-The server is its own workspace, `apps/backend`: a [NestJS](https://nestjs.com) app on Node (Express). One Nest
-module per area (`auth`, `backup`, `sound`, `social`, `packs`, `challenges`, `drops`, `creators`, `links`, `health`),
-each with a controller that maps its URLs. A controller hands the request to that URL's handler in `src/routes`,
-which mirrors the URL (`routes/api/packs/[id].ts` answers `/api/packs/:id`) and exports one web-standard handler per
-method, `(request, params) => Response` (`src/web/handle.ts` converts between Express and web requests). The
-handlers know nothing about Nest, so the API tests call them directly. Nest's body parser is off: handlers read the
-raw body themselves. `src/main.ts` checks the environment and listens on `PORT`. `/api/auth/*` is Better Auth
-(accounts, sessions, passwords). It runs on Railway as one Node service, next to the two Postgres databases.
+The server is its own workspace, `apps/backend`: a [NestJS](https://nestjs.com) app on Node (Express), organised in
+feature modules. It runs on Railway as one Node service, next to the two Postgres databases.
 
-To add a route: write its handler in `src/routes/...`, then add a method to the area's controller
-(`@Get("api/...")`, `@Post(...)`, ...) that calls `handle(route.GET, req, res)`. A new area gets its own module,
-imported in `src/app.module.ts`.
+```
+src/
+  main.ts                 checks the environment, creates the app, listens on PORT
+  app.module.ts           imports every module below
+  app.setup.ts            shared by the server and the tests: raw body parser with per-route size limits, trust proxy
+  common/                 ApiError, @CurrentUser/@Public/@NoSession, JsonBodyPipe, image upload checks, file answers
+  database/               DatabaseModule (global): AUTH_DB and BACKUP_DB Drizzle providers, schema/ (auth, social, backup)
+  modules/<feature>/      one Nest module each: <feature>.module.ts, .controller.ts, .service.ts, dto/
+    auth                  Better Auth at /api/auth/* and the global SessionGuard (fills @CurrentUser, 401 when signed out)
+    health  backup  sound  social  push  packs  challenges  drops  creators  links
+```
+
+- **Controllers** map URLs and status codes only (`@Get`, `@Post` with `@HttpCode`, `@Public()` for routes that also
+  answer signed out). **Services** hold the logic and the Drizzle queries, with the databases injected
+  (`@Inject(BACKUP_DB)`). Services that other modules need are exported (`FriendsGraphService` from `social`,
+  `PacksService` from `packs`, `CreatorsService` from `creators`, `PushService` from `push`).
+- Errors are thrown as `ApiError("CODE", status)`, which Nest sends as `{ "error": "CODE" }`, as the app expects.
+- Bodies arrive as raw bytes (Nest's JSON parser is off): `.backup` files and sounds are binary, JSON bodies go
+  through `JsonBodyPipe` into the DTO types, and every field is checked in the service. A body over its route's limit
+  gets 413 `TOO_LARGE` before it is read (`app.setup.ts`).
+- To add a route: add a method to the feature's controller and the logic to its service. A new feature gets its own
+  folder in `src/modules`, and its module goes into `app.module.ts`.
 
 | Piece | What it is |
 | --- | --- |
@@ -19,14 +32,14 @@ imported in `src/app.module.ts`.
 | `npm run build` | tsup (SWC for the Nest decorators) bundles `src/main.ts` and `@stickere/shared` into `dist/index.js` |
 | `npm run migrate` | `scripts/migrate.cjs`: applies `drizzle/auth` to the Auth database and `drizzle/backup` to the Backups database |
 | `npm run start` | `node dist/index.js`: serves `/api/*` and the link pages on `PORT`, plus `/health` for Railway |
-| `npm run db:auth:generate`, `npm run db:backup:generate` | New migrations after a change to `src/db/auth` or `src/db/backup` |
+| `npm run db:auth:generate`, `npm run db:backup:generate` | New migrations after a change to `src/database/schema` |
 | `/api/sound` | Encodes a recording into a WhatsApp sticker sound (mono Ogg Opus, 32 kbps, under 10 s) with ffmpeg. Needs `RAILPACK_DEPLOY_APT_PACKAGES=ffmpeg` on the service (set) |
-| `/api/profile`, `/api/friends`, `/api/friends/[id]` | Friends: a @handle and invite code per person, requests, accept, remove, block, unblock. Stored in the Auth database (`apps/backend/src/db/auth/social.ts`) |
-| `/api/packs`, `/api/packs/[id]`, `/api/packs/[id]/stickers` | Shared packs: friends only by default, optionally anyone with the link, optionally open to friends' stickers. Stickers (image and sound bytes) live in the Backups database |
+| `/api/profile`, `/api/friends`, `/api/friends/:id` | Friends: a @handle and invite code per person, requests, accept, remove, block, unblock. Stored in the Auth database (`apps/backend/src/database/schema/social.ts`) |
+| `/api/packs`, `/api/packs/:id`, `/api/packs/:id/stickers` | Shared packs: friends only by default, optionally anyone with the link, optionally open to friends' stickers. Stickers (image and sound bytes) live in the Backups database |
 | `/api/reports`, `/api/push-token` | Reports for review (`report` table, status `open`), and the Expo push tokens friend notifications go to |
 | `/api/challenges`, `/api/challenges/entries/...` | Weekly challenges: the ISO week's theme, one entry per person a week (friends see it; "Show to Everyone" adds it to the public view), one vote per person, last week's winner |
-| `/api/creators/[handle]`, `/api/discover`, `/api/packs/[id]/saves` | Creator pages (private to friends until the person makes theirs public), Discover (listed public packs of public creators, most saved first) and save counts |
-| `/api/drops`, `/api/drops/[id]/...` | Stickers left on the map for friends; collected within 150 m, gone after 30 days |
+| `/api/creators/:handle`, `/api/discover`, `/api/packs/:id/saves` | Creator pages (private to friends until the person makes theirs public), Discover (listed public packs of public creators, most saved first) and save counts |
+| `/api/drops`, `/api/drops/:id/...` | Stickers left on the map for friends; collected within 150 m, gone after 30 days |
 | `/p/<id>`, `/f/<code>`, `/c/<handle>` | The web pages a pack link or an invite link opens without the app: an "Open in Stickerê" button and the store buttons. A friends-only pack (or a private creator) shows nothing here |
 | `railway.json` (repository root) | Tells Railway to build, migrate before each deploy, start, and health-check `/health` |
 
