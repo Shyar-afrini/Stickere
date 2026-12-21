@@ -1,65 +1,46 @@
 /**
  * Integration tests for the growth features (weekly challenges, creator pages and Discover, invite rewards, sticker
- * drops): the real route handlers on two in-memory Postgres databases (PGlite) with the real migrations, as in
- * `social-api.test.ts`. Only the session and the push service are faked.
+ * drops): the real Nest app on two in-memory Postgres databases (PGlite) with the real migrations, as in
+ * `social-api.test.ts`. Only the session and push notifications are faked.
  */
-import { jsonRequest, migrate, request } from "./helpers";
-
-import * as friendsRoute from "@/routes/api/friends";
-import * as friendRoute from "@/routes/api/friends/[id]";
-import * as profileRoute from "@/routes/api/profile";
-import * as reportsRoute from "@/routes/api/reports";
-import * as packsRoute from "@/routes/api/packs";
-import * as packRoute from "@/routes/api/packs/[id]";
-import * as stickersRoute from "@/routes/api/packs/[id]/stickers";
-import * as savesRoute from "@/routes/api/packs/[id]/saves";
-import * as challengesRoute from "@/routes/api/challenges";
-import * as entriesRoute from "@/routes/api/challenges/entries";
-import * as entryRoute from "@/routes/api/challenges/entries/[id]";
-import * as voteRoute from "@/routes/api/challenges/entries/[id]/vote";
-import * as entryImageRoute from "@/routes/api/challenges/entries/[id]/image";
-import * as creatorRoute from "@/routes/api/creators/[handle]";
-import * as discoverRoute from "@/routes/api/discover";
-import * as dropsRoute from "@/routes/api/drops";
-import * as dropRoute from "@/routes/api/drops/[id]";
-import * as collectRoute from "@/routes/api/drops/[id]/collect";
-import * as dropImageRoute from "@/routes/api/drops/[id]/image";
-import * as creatorLink from "@/routes/c/[handle]";
 import { HIDE_AFTER_REPORTS, MAX_ACTIVE_DROPS, previousWeek, weekKey, type ChallengeState } from "@stickere/shared/social/growth";
 import type { SharedPackDetail, SharedPackSummary } from "@stickere/shared/social/rules";
 
-jest.mock("@/lib/auth/server", () => jest.requireActual("./helpers").authMock());
-jest.mock("@/lib/auth/db", () => {
-  const { client, db } = jest.requireActual("./helpers").memoryDb();
-  return { client, authDb: db };
-});
-jest.mock("@/lib/backup/server", () => {
-  const { client, db } = jest.requireActual("./helpers").memoryDb();
-  return { client, backupDb: db };
-});
-jest.mock("@/lib/push/server", () => ({ notify: jest.fn(async () => {}) }));
+import { jsonRequest, migrate, request, route, testApi } from "./helpers";
 
-type Client = {
-  exec: (sql: string) => Promise<unknown>;
-  close: () => Promise<void>;
-};
-const auth = jest.requireMock("@/lib/auth/db") as { client: Client };
-const content = jest.requireMock("@/lib/backup/server") as { client: Client };
-const { notify } = jest.requireMock("@/lib/push/server") as {
-  notify: jest.Mock;
-};
+const friendsRoute = route("/api/friends");
+const friendRoute = route("/api/friends/:id");
+const profileRoute = route("/api/profile");
+const reportsRoute = route("/api/reports");
+const packsRoute = route("/api/packs");
+const packRoute = route("/api/packs/:id");
+const stickersRoute = route("/api/packs/:id/stickers");
+const savesRoute = route("/api/packs/:id/saves");
+const challengesRoute = route("/api/challenges");
+const entriesRoute = route("/api/challenges/entries");
+const entryRoute = route("/api/challenges/entries/:id");
+const voteRoute = route("/api/challenges/entries/:id/vote");
+const entryImageRoute = route("/api/challenges/entries/:id/image");
+const creatorRoute = route("/api/creators/:handle");
+const discoverRoute = route("/api/discover");
+const dropsRoute = route("/api/drops");
+const dropRoute = route("/api/drops/:id");
+const collectRoute = route("/api/drops/:id/collect");
+const dropImageRoute = route("/api/drops/:id/image");
+const creatorLink = route("/c/:handle");
+
+const api = testApi();
+const { auth, content, notify } = api;
 
 const PEOPLE = ["ana", "ben", "cat", "dan", "eve", "oldfred"];
 
 beforeAll(async () => {
   await migrate(auth.client, "auth");
   await migrate(content.client, "backup");
+  await api.start();
 });
 
-afterAll(async () => {
-  await auth.client.close();
-  await content.client.close();
-});
+afterAll(() => api.stop());
 
 beforeEach(async () => {
   await auth.client.exec('DELETE FROM "user"; DELETE FROM "report";');

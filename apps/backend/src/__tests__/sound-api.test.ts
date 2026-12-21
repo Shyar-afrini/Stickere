@@ -1,19 +1,21 @@
 /**
- * Integration tests for /api/sound: the real route, the real ffmpeg and ffprobe, real audio files. Only the
+ * Integration tests for /api/sound: the real Nest app, the real ffmpeg and ffprobe, real audio files. Only the
  * session is faked. The output is checked against WhatsApp's sticker sound rules.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MAX_SOUND_BYTES, MAX_SOUND_MS, MAX_SOUND_UPLOAD_BYTES } from "@stickere/shared/sound/format";
 
-import { request } from "./helpers";
+import { request, route, testApi } from "./helpers";
 
-import { POST } from "@/routes/api/sound";
+const { POST } = route("/api/sound");
+const api = testApi();
 
-jest.mock("@/lib/auth/server", () => jest.requireActual("./helpers").authMock());
+beforeAll(() => api.start());
+afterAll(() => api.stop());
 
 const hasFfmpeg = (() => {
   try {
@@ -128,7 +130,6 @@ describeWithFfmpeg("/api/sound", () => {
   });
 
   it("leaves no temporary files behind", async () => {
-    const { readdirSync } = jest.requireActual<typeof import("node:fs")>("node:fs");
     const before = readdirSync(tmpdir()).filter((name) => name.startsWith("sound-") && !name.startsWith("sound-test-"));
     await encode(shortWav);
     await encode(new TextEncoder().encode("junk"));

@@ -13,17 +13,12 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-// Loaded after the check: the route handlers set up both database clients as they are imported.
 const { AppModule } = await import("./app.module");
+const { configureApp } = await import("./app.setup");
 
-const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-  // The handlers read the raw body themselves (JSON, sticker images, sounds, `.backup` files).
-  bodyParser: false,
-});
-// Railway's edge terminates https: trust its X-Forwarded-* headers for the request's protocol and address.
-app.set("trust proxy", true);
-// Railway sends SIGTERM when the service goes to sleep or is redeployed: finish open requests, then exit cleanly.
-app.enableShutdownHooks();
+// `configureApp` installs the one body parser (raw bytes) that every route reads.
+const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
+configureApp(app);
 
 const port = Number(process.env.PORT) || 3000;
 await app.listen(port);
