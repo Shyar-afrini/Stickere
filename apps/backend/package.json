@@ -14,7 +14,7 @@
     "db:backup:generate": "drizzle-kit generate --config drizzle.backup.config.ts",
     "db:backup:migrate": "drizzle-kit migrate --config drizzle.backup.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest"
+    "test": "vitest run"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.16",
@@ -30,20 +30,16 @@
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.0",
-    "@babel/plugin-transform-modules-commonjs": "^7.29.0",
-    "@babel/preset-typescript": "^7.29.0",
     "@electric-sql/pglite": "^0.6.3",
+    "@nestjs/testing": "^12.7.4",
     "@swc/core": "^1.16.32",
     "@types/express": "^5.0.6",
-    "@types/jest": "^30.0.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
-    "babel-jest": "^30.5.2",
-    "cross-env": "^10.1.0",
     "drizzle-kit": "^0.31.11",
-    "jest": "^30.5.2",
     "tsup": "^9.0.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

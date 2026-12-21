@@ -7,7 +7,7 @@ try {
 
 // The online Postgres database that holds `.backup` files, separate from the account database.
 export default defineConfig({
-  schema: "./src/db/backup/schema.ts",
+  schema: "./src/database/schema/backup.ts",
   out: "./drizzle/backup",
   dialect: "postgresql",
   dbCredentials: {

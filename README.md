@@ -31,7 +31,7 @@ With `EXPO_PUBLIC_AUTH_URL` empty, a development build talks to the API on the s
 | `npm run build` | Builds the API into `apps/backend/dist` |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `expo lint` (app) |
-| `npm test` | Jest: app logic, shared rules, API routes against in-memory Postgres. See [docs/testing.md](docs/testing.md). |
+| `npm test` | Jest (app logic, shared rules) and Vitest (the API against in-memory Postgres). See [docs/testing.md](docs/testing.md). |
 
 Turborepo caches these, so a second run with nothing changed is instant. Run one workspace's script with
 `npm run <script> --workspace=@stickere/mobile` (or `-w @stickere/backend`), or from inside its folder.
